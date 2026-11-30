@@ -18,15 +18,18 @@
     { nama: 'Kelas 4: Pemantauan ketika melewati grid (potensi/ancaman rendah)', kode: [8] }
   ];
   var TINDAKAN = [
-    { kode: 1, nama: 'Patroli rutin dan penegakan', warna: '#B5432F' },
-    { kode: 2, nama: 'Patroli siaga karhut dan pencegahan', warna: '#E8743B' },
-    { kode: 3, nama: 'Tambah hari patroli', warna: '#E3A23B' },
-    { kode: 4, nama: 'Penyelidikan cepat', warna: '#F2D16B' },
-    { kode: 5, nama: 'Patroli eksplorasi', warna: '#6A4C93' },
-    { kode: 6, nama: 'Survei kehati', warna: '#2A7F73' },
-    { kode: 7, nama: 'Penyuluhan atau penanganan tenurial', warna: '#5B9BD5' },
-    { kode: 8, nama: 'Pantau ringan', warna: '#C9DAD5' }
+    { kode: 1, nama: 'Patroli dan Pengecekan Rutin (Lokasi Kerawanan Tinggi)', warna: '#B5432F' },
+    { kode: 2, nama: 'Patroli dan Pencegahan Karhut', warna: '#E8743B' },
+    { kode: 3, nama: 'Patroli Fokus Identifikasi Potensi Gangguan', warna: '#E3A23B' },
+    { kode: 4, nama: 'Patroli Rawan TIPIHUT', warna: '#F2D16B' },
+    { kode: 5, nama: 'Patroli Eksplorasi', warna: '#6A4C93' },
+    { kode: 6, nama: 'Kegiatan Terkait Keanekaragaman Hayati', warna: '#2A7F73' },
+    { kode: 7, nama: 'Pre-emtif dan Preventif', warna: '#5B9BD5' },
+    { kode: 8, nama: 'Pemantauan Ringan (Saat melewati grid/teridentifikasi potensi)', warna: '#C9DAD5' }
   ];
+  // nama tindakan templat lama (sebelum 1 Desember 2026), supaya berkas lama tetap terbaca
+  var TINDAKAN_LAMA = ['Patroli rutin dan penegakan', 'Patroli siaga karhut dan pencegahan', 'Tambah hari patroli', 'Penyelidikan cepat',
+    'Patroli eksplorasi', 'Survei kehati', 'Penyuluhan atau penanganan tenurial', 'Pantau ringan'];
   // Simbologi zonasi Balai TN Tambora (sama dengan generator laporan SMART)
   var ZONA = { 'Zona Inti': '#ff0000', 'Zona Khusus': '#6e6e6e', 'Zona Pemanfaatan': '#4ce600', 'Zona Rehabilitasi': '#00c5ff',
     'Zona Rimba': '#ffff00', 'Zona Tradisional': '#732600', 'Zona Religi': '#c77dff' };
@@ -325,12 +328,19 @@
     var adaKode = {};
     Object.keys(opsi.sel).forEach(function (id) { var c = opsi.sel[id].kode; if (c) adaKode[c] = (adaKode[c] || 0) + 1; });
     // kolom kiri: tindakan 2027 dikelompokkan menurut tingkat prioritas (urutan aturan di lembar Ambang)
-    var kiri = [];
+    var kiri = [], lebarKiri = iw * 0.62;
     PRIORITAS.forEach(function (p) {
       var ada = p.kode.filter(function (c) { return adaKode[c]; });
       if (!ada.length) return;
-      kiri.push({ jenis: 'judul', teks: p.nama });
-      ada.forEach(function (c) { var t = TINDAKAN[c - 1]; kiri.push({ jenis: 'isi', warna: t.warna, teks: t.kode + '. ' + t.nama + ' (' + adaKode[c] + ' sel)' }); });
+      huruf(6.5, true);
+      bungkus(p.nama, lebarKiri - 1).forEach(function (l) { kiri.push({ jenis: 'judul', teks: l }); });
+      huruf(6.5);
+      ada.forEach(function (c) {
+        var t = TINDAKAN[c - 1];
+        bungkus(t.kode + '. ' + t.nama + ' (' + adaKode[c] + ' sel)', lebarKiri - 9).forEach(function (l, j) {
+          kiri.push(j ? { jenis: 'lanjut', teks: l } : { jenis: 'isi', warna: t.warna, teks: l });
+        });
+      });
     });
     var item = [];
     item.push({ jenis: 'garis', warna: WARNA_KAWASAN, lebar: 0.7, teks: 'Batas kawasan TN Tambora' });
@@ -353,7 +363,7 @@
     var yK = kotak(tKet);
     huruf(8, true); g.fillStyle = '#000'; g.textAlign = 'center'; g.textBaseline = 'top'; g.fillText('KETERANGAN', PX + PW / 2, yK + pad - 0.4);
     huruf(6.5);
-    var lebarKol0 = kolom2 ? iw * 0.6 : iw, lebarKol1 = iw - lebarKol0;
+    var lebarKol0 = lebarKiri, lebarKol1 = iw - lebarKol0;
     item.forEach(function (it, n) {
       if (!it) return;
       var kol = kolom2 && n >= nBaris ? 1 : 0, br = kol ? n - nBaris : n;
@@ -528,5 +538,5 @@
     g.beginPath(); g.moveTo(ux, uy + 2.6); g.lineTo(ux - 1.3, uy + 7); g.lineTo(ux, uy + 6); g.lineTo(ux + 1.3, uy + 7); g.closePath(); g.fill();
   }
 
-  window.PetaGrid = { gambar: gambar, TINDAKAN: TINDAKAN, PRIORITAS: PRIORITAS, SKALA: SKALA };
+  window.PetaGrid = { gambar: gambar, TINDAKAN: TINDAKAN, TINDAKAN_LAMA: TINDAKAN_LAMA, PRIORITAS: PRIORITAS, SKALA: SKALA };
 })();

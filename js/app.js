@@ -7,7 +7,7 @@
 
   var SPTN = { I: 'SPTN Wilayah I Kore', II: 'SPTN Wilayah II Pekat' };
   var BALAI = 'Balai Taman Nasional Tambora';
-  var LUAS_TN = '71.645,74';   // SK.111/Menlhk-II/2015, 7 April 2015 (perubahan fungsi menjadi TN Tambora)
+  var LUAS_TN = '71.645,64';   // SK.111/Menlhk-II/2015, 7 April 2015 (perubahan fungsi menjadi TN Tambora)
   var ALIAS = { doroncaga: 'Doroncanga', oikatupa: 'Oi Katupa', kawindatoi: 'Kawinda Toi', dorotabe: 'Doro Tabe' };
   var INSTANSI = ['Kementerian Kehutanan', 'Direktorat Jenderal Konservasi Sumber Daya Alam dan Ekosistem', BALAI];
 
@@ -35,6 +35,8 @@
     if (t) {
       var x = PG.TINDAKAN.find(function (a) { return kunci(a.nama) === t; });
       if (x) return x.kode;
+      var lama = PG.TINDAKAN_LAMA.findIndex(function (a) { return kunci(a) === t; });
+      if (lama >= 0) return lama + 1;
       var m = String(teks).match(/^\s*([1-8])\b/);
       if (m) return +m[1];
       x = PG.TINDAKAN.find(function (a) { return t.indexOf(kunci(a.nama)) >= 0 || kunci(a.nama).indexOf(t) >= 0; });
@@ -198,7 +200,7 @@
 
   function dasarBawaan() {
     return [
-      'Keputusan Menteri Lingkungan Hidup dan Kehutanan Nomor SK.111/Menlhk-II/2015 tanggal 7 April 2015 tentang perubahan fungsi kawasan Cagar Alam, Suaka Margasatwa, dan Taman Buru di Gunung Tambora menjadi Taman Nasional Tambora seluas 71.645,74 Ha',
+      'Keputusan Menteri Lingkungan Hidup dan Kehutanan Nomor SK.111/Menlhk-II/2015 tanggal 7 April 2015 tentang perubahan fungsi kawasan Cagar Alam, Suaka Margasatwa, dan Taman Buru di Gunung Tambora menjadi Taman Nasional Tambora seluas 71.645,64 Ha',
       'Keputusan Menteri Kehutanan Nomor SK.2842/Menhut-VII/KUH/2014 tanggal 16 April 2014 tentang Penetapan Kawasan Hutan Gunung Tambora',
       'Kajian Wilayah Kerja Resor Balai Taman Nasional Tambora, 13 September 2026'
     ].join('\n');
@@ -211,7 +213,7 @@
       'Zonasi TN Tambora, Balai TN Tambora',
       'Jalan dan Jalur Patroli, Balai TN Tambora, 2026',
       'Batas Provinsi Nusa Tenggara Barat (peta situasi), skala 1:10.000.000, Natural Earth',
-      'Tindakan per sel: analisis skoring grid Olah_Data v4 dari Mesin Data (unduhan 30 November 2026): patroli SMART Mei 2025 sampai 2026, laporan kejadian 2016 sampai 2026, survei kehati 2020 sampai 2026, areal terbakar 2023 sampai 2026, titik panas 2026, Balai TN Tambora'
+      'Tindakan per sel: analisis skoring grid Olah_Data v4 dari Mesin Data (unduhan 30 November 2026): patroli SMART Mei 2025 sampai 2026, laporan kejadian 2016 sampai 2026, garapan pulbaket 2026, survei kehati 2020 sampai 2026, areal terbakar 2023 sampai 2026, titik panas 2026, Balai TN Tambora'
     ].join('\n');
   }
 

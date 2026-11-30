@@ -22,7 +22,7 @@ Nama penanda tangan disimpan di peramban (browser) yang dipakai saja, tidak diki
 
 ## Isi peta
 
-- Sel grid 1 km diwarnai menurut tindakan utama 2027 (warna sama dengan KML rencana grid): 1 Patroli rutin dan penegakan, 2 Patroli siaga karhut dan pencegahan, 3 Tambah hari patroli, 4 Penyelidikan cepat, 5 Patroli eksplorasi, 6 Survei kehati, 7 Penyuluhan atau penanganan tenurial, 8 Pantau ringan.
+- Sel grid 1 km diwarnai menurut tindakan utama 2027 (warna sama dengan KML rencana grid), dikelompokkan dalam empat kelas kegiatan: Kelas 1 SMART Patrol Rawan TIPIHUT (1 Patroli dan Pengecekan Rutin (Lokasi Kerawanan Tinggi), 2 Patroli dan Pencegahan Karhut, 3 Patroli Fokus Identifikasi Potensi Gangguan, 4 Patroli Rawan TIPIHUT), Kelas 2 Patroli RBM (6 Kegiatan Terkait Keanekaragaman Hayati, 7 Pre-emtif dan Preventif), Kelas 3 Patroli Eksplorasi (5 Patroli Eksplorasi), Kelas 4 Pemantauan (8 Pemantauan Ringan). Berkas dengan nama tindakan lama tetap terbaca.
 - Batas kawasan, batas resor 2026, jalan dan jalur, zonasi (pilihan), nomor Grid_ID (pilihan).
 - Skala dipilih otomatis (1:10.000 sampai 1:250.000) supaya wilayah muat di muka peta.
 - Catatan bawaan memuat hari patroli tersedia, kebutuhan, dan selisihnya (dijumlah untuk SPTN dan Balai).
