@@ -104,9 +104,16 @@
       <div style="max-width:120px"><label for="dpi">Resolusi</label>
         <select id="dpi"><option value="200">200 dpi</option><option value="300">300 dpi</option></select></div>
     </div>
+    <label for="labelSel">Label di tiap sel</label>
+    <select id="labelSel">
+      <option value="jadwal">Nomor tindakan dan bulan pelaksanaan</option>
+      <option value="semua">Nomor tindakan, bulan, dan Grid_ID</option>
+      <option value="grid">Grid_ID saja</option>
+      <option value="tanpa">Tanpa label</option>
+    </select>
+    <p class="kecil">Bulan diambil dari kalender kegiatan di lembar S3_Produk, jadi tindakan 2 dan 7 mengikuti bulan puncak tiap resor.</p>
     <div class="cek">
       <label><input type="checkbox" id="jalur" checked> Jalan dan jalur</label>
-      <label><input type="checkbox" id="nomorGrid" checked> Nomor Grid_ID di tiap sel</label>
       <label><input type="checkbox" id="zonasi"> Zonasi (diarsir di bawah sel)</label>
     </div>
     <details>

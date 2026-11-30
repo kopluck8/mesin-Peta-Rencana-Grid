@@ -22,8 +22,10 @@ Nama penanda tangan disimpan di peramban (browser) yang dipakai saja, tidak diki
 
 ## Isi peta
 
-- Sel grid 1 km diwarnai menurut tindakan utama 2027 (warna sama dengan KML rencana grid), dikelompokkan dalam empat kelas kegiatan: Kelas 1 SMART Patrol Rawan TIPIHUT (1 Patroli dan Pengecekan Rutin (Lokasi Kerawanan Tinggi), 2 Patroli dan Pencegahan Karhut, 3 Patroli Fokus Identifikasi Potensi Gangguan, 4 Patroli Rawan TIPIHUT), Kelas 2 Patroli RBM (6 Kegiatan Terkait Keanekaragaman Hayati, 7 Pre-emtif dan Preventif), Kelas 3 Patroli Eksplorasi (5 Patroli Eksplorasi), Kelas 4 Pemantauan (8 Pemantauan Ringan). Berkas dengan nama tindakan lama tetap terbaca.
-- Batas kawasan, batas resor 2026, jalan dan jalur, zonasi (pilihan), nomor Grid_ID (pilihan).
+- Sel grid 1 km diwarnai menurut tindakan utama 2027 (warna sama dengan KML rencana grid): 1 Patroli dan Pengecekan Rutin (Lokasi Kerawanan Tinggi), 2 Patroli dan Pencegahan Karhut, 3 Patroli Fokus Identifikasi Potensi Gangguan, 4 Patroli Rawan TIPIHUT, 5 Patroli Eksplorasi, 6 Kegiatan Terkait Keanekaragaman Hayati, 7 Pre-emtif dan Preventif, 8 Pemantauan Ringan (Saat melewati grid/teridentifikasi potensi). Berkas dengan nama tindakan lama tetap terbaca.
+- Label di tiap sel tindakan 1 sampai 7: nomor tindakan dan bulan pelaksanaan indikatif (mis. `2` dan `Agu–Nov`). Bulan dibaca dari kalender kegiatan lembar S3_Produk berkas tiap resor, jadi tindakan 2 dan 7 mengikuti bulan puncak resor masing-masing. Pada skala kecil (sel di bawah 7,5 mm) bulan ditulis dengan angka (`8–11`). Pilihan lain: tambah Grid_ID, Grid_ID saja, atau tanpa label.
+- Keterangan memuat tabel tindakan × 12 bulan dan jumlah sel. Pada peta SPTN dan Balai, tindakan yang bulannya berbeda antarresor dirinci per kelompok resor.
+- Batas kawasan, batas resor 2026, jalan dan jalur, zonasi (pilihan).
 - Skala dipilih otomatis (1:10.000 sampai 1:250.000) supaya wilayah muat di muka peta.
 - Catatan bawaan memuat hari patroli tersedia, kebutuhan, dan selisihnya (dijumlah untuk SPTN dan Balai).
 

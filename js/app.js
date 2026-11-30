@@ -47,8 +47,37 @@
   }
 
   // ------------------------------------------------------------------ baca Excel
+  // Bulan pelaksanaan tiap tindakan: kalender S3_Produk (tanda ●, sudah memuat puncak karhut dan temuan pelaku resor);
+  // bila tidak ada, jadwal di lembar Ambang (kolom G-T, 1 = dikerjakan) untuk tindakan yang jadwalnya tetap.
+  var BULAN3 = ['jan', 'feb', 'mar', 'apr', 'mei', 'jun', 'jul', 'agu', 'sep', 'okt', 'nov', 'des'];
+  function bacaJadwal(s3, amb) {
+    function tabel(rows, isi) {
+      var hasil = {};
+      for (var i = 0; i < rows.length; i++) {
+        var r = rows[i]; if (!r) continue;
+        var cU = r.indexOf('Urut'); if (cU < 0) continue;
+        var cJ = -1;
+        for (var c = cU + 1; c < r.length; c++) if (String(r[c] || '').trim().toLowerCase() === 'jan') { cJ = c; break; }
+        if (cJ < 0) continue;
+        for (var j = i + 1; j < rows.length && j <= i + 9; j++) {
+          var b = rows[j]; if (!b) continue;
+          var u = +b[cU]; if (!(u >= 1 && u <= 8)) continue;
+          var bl = [];
+          for (var m = 0; m < 12; m++) if (isi(b[cJ + m])) bl.push(m + 1);
+          hasil[u] = bl;
+        }
+        if (Object.keys(hasil).length) return hasil;
+      }
+      return hasil;
+    }
+    var j3 = tabel(s3, function (v) { return v !== null && v !== '' && v !== 0 && String(v).trim() !== ''; });
+    var ja = tabel(amb, function (v) { return +v === 1; });
+    var out = {};
+    for (var u = 1; u <= 8; u++) out[u] = (j3[u] && j3[u].length) ? j3[u] : (ja[u] || []);
+    return out;
+  }
   function bacaBuku(nama, buf) {
-    var wb = XLSX.read(buf, { type: 'array', sheets: ['S2_Rencana_2027', 'Ambang'] });
+    var wb = XLSX.read(buf, { type: 'array', sheets: ['S2_Rencana_2027', 'Ambang', 'S3_Produk'] });
     var ws = wb.Sheets.S2_Rencana_2027;
     if (!ws) throw new Error('lembar S2_Rencana_2027 tidak ada');
     var rows = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: null });
@@ -57,6 +86,7 @@
       var r = amb.find(function (b) { return b && String(b[0] || '').trim().toLowerCase() === label; });
       return r ? r[1] : null;
     }
+    var jadwal = bacaJadwal(wb.Sheets.S3_Produk ? XLSX.utils.sheet_to_json(wb.Sheets.S3_Produk, { header: 1, raw: true, defval: null }) : [], amb);
     var resor = namaResor(nilaiAmbang('resor terpilih'));
     if (!resor) {
       var m = String((rows[0] || [])[0] || '').match(/Resor\s+(.+)$/i);
@@ -77,7 +107,7 @@
       if (!D.grid[id]) { luar++; continue; }
       var kode = kodeTindakan(r[cT], cU >= 0 ? r[cU] : null);
       if (!kode) { kosong++; continue; }
-      sel[id] = { kode: kode, waktu: cW >= 0 ? r[cW] : null, kunjungan: cK >= 0 ? +r[cK] || 0 : 0 };
+      sel[id] = { kode: kode, waktu: cW >= 0 ? r[cW] : null, kunjungan: cK >= 0 ? +r[cK] || 0 : 0, resor: resor, bulan: jadwal[kode] || [] };
     }
     function ringkas(label) {
       for (var a = 0; a < rows.length; a++) {
@@ -92,7 +122,7 @@
       return null;
     }
     return {
-      file: nama, resor: resor, sptn: resorData(resor).sptn, tahun: tahun, sel: sel, total: total, kosong: kosong, luar: luar,
+      file: nama, resor: resor, sptn: resorData(resor).sptn, tahun: tahun, sel: sel, total: total, kosong: kosong, luar: luar, jadwal: jadwal,
       tersedia: ringkas('hari patroli tersedia'), kebutuhan: ringkas('kebutuhan hari patroli'), selisih: ringkas('selisih')
     };
   }
@@ -277,8 +307,8 @@
         data: D, sel: sel,
         fokus: c.tingkat === 'balai' ? { semua: true } : { resor: c.resor },
         dpi: +$('dpi').value,
-        latar: $('latar').value, zonasi: $('zonasi').checked, nomorGrid: $('nomorGrid').checked, jalur: $('jalur').checked,
-        judul: $('judul').value.trim(), luasTeks: luas,
+        latar: $('latar').value, zonasi: $('zonasi').checked, label: $('labelSel').value, jalur: $('jalur').checked,
+        judul: $('judul').value.trim(), luasTeks: luas, tahunRencana: tahunRencana(c),
         dasar: baris('dasar'), sumber: baris('sumber'), catatan: $('catatan').value.trim(),
         surat: { lampiran: $('lampiran').value.trim(), nomor: $('nomor').value.trim(), tanggal: $('tglSurat').value.trim() },
         ttd: ttd, tempatTanggal: ($('tempat').value.trim() || '..........') + ', ' + tglTeks,
