@@ -1,0 +1,494 @@
+/*
+ * Penggambar peta rencana grid (kanvas). Tata letak mengikuti "Tata Letak Informasi Peta yang
+ * Ditandatangani Para Pihak" (spesifikasi peta cetak KLHK): muka peta di kiri, informasi tepi di
+ * kanan, kolom tanda tangan di bawah. Semua ukuran dalam milimeter kertas.
+ */
+(function () {
+  'use strict';
+
+  var R = 6378137;
+  var FONT = 'Arial, "Liberation Sans", Helvetica, sans-serif';
+  var SKALA = [10000, 25000, 50000, 75000, 100000, 125000, 150000, 200000, 250000];
+
+  var TINDAKAN = [
+    { kode: 1, nama: 'Patroli rutin dan penegakan', warna: '#B5432F' },
+    { kode: 2, nama: 'Patroli siaga karhut dan pencegahan', warna: '#E8743B' },
+    { kode: 3, nama: 'Tambah hari patroli', warna: '#E3A23B' },
+    { kode: 4, nama: 'Penyelidikan cepat', warna: '#F2D16B' },
+    { kode: 5, nama: 'Patroli eksplorasi', warna: '#6A4C93' },
+    { kode: 6, nama: 'Survei kehati', warna: '#2A7F73' },
+    { kode: 7, nama: 'Penyuluhan atau penanganan tenurial', warna: '#5B9BD5' },
+    { kode: 8, nama: 'Pantau ringan', warna: '#C9DAD5' }
+  ];
+  // Simbologi zonasi Balai TN Tambora (sama dengan generator laporan SMART)
+  var ZONA = { 'Zona Inti': '#ff0000', 'Zona Khusus': '#6e6e6e', 'Zona Pemanfaatan': '#4ce600', 'Zona Rehabilitasi': '#00c5ff',
+    'Zona Rimba': '#ffff00', 'Zona Tradisional': '#732600', 'Zona Religi': '#c77dff' };
+  var JALUR = {
+    'Jalur Patroli': { warna: '#1a1a1a', lebar: 0.35, putus: null },
+    'Jalur Pendakian': { warna: '#7a3e12', lebar: 0.45, putus: [2.2, 1.1] },
+    'Jalur Eksplorasi': { warna: '#1a1a1a', lebar: 0.3, putus: [0.6, 0.8] },
+    'Jalan Lain': { warna: '#8a8a8a', lebar: 0.4, putus: null }
+  };
+  var WARNA_KAWASAN = '#8b1a1a', WARNA_RESOR = '#6a1b9a';
+
+  function merc(lon, lat) {
+    return [R * lon * Math.PI / 180, R * Math.log(Math.tan(Math.PI / 4 + lat * Math.PI / 360))];
+  }
+  function lonDari(x) { return x / R * 180 / Math.PI; }
+  function latDari(y) { return (2 * Math.atan(Math.exp(y / R)) - Math.PI / 2) * 180 / Math.PI; }
+
+  function angkaID(n, d) {
+    return Number(n).toLocaleString('id-ID', { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 });
+  }
+  function dms(v, sumbu) {
+    var a = Math.abs(v), d = Math.floor(a), mf = (a - d) * 60, m = Math.floor(mf + 1e-9), s = Math.round((mf - m) * 60);
+    if (s === 60) { s = 0; m += 1; }
+    if (m === 60) { m = 0; d += 1; }
+    var arah = sumbu === 'x' ? (v >= 0 ? 'BT' : 'BB') : (v >= 0 ? 'LU' : 'LS');
+    return d + '° ' + m + '\' ' + s + '" ' + arah;
+  }
+
+  function poligonBbox(polys, bb) {
+    polys.forEach(function (p) { p.forEach(function (ring) { ring.forEach(function (c) {
+      var m = merc(c[0], c[1]);
+      bb[0] = Math.min(bb[0], m[0]); bb[1] = Math.min(bb[1], m[1]); bb[2] = Math.max(bb[2], m[0]); bb[3] = Math.max(bb[3], m[1]);
+    }); }); });
+    return bb;
+  }
+
+  function muatGambar(src, batas) {
+    return new Promise(function (ok) {
+      var img = new Image();
+      if (!/^data:/.test(src)) img.crossOrigin = 'anonymous';
+      var t = setTimeout(function () { ok(null); }, batas || 9000);
+      img.onload = function () { clearTimeout(t); ok(img); };
+      img.onerror = function () { clearTimeout(t); ok(null); };
+      img.src = src;
+    });
+  }
+
+  /**
+   * opsi: {
+   *   data (PETA_DATA), sel: {Grid_ID: {kode, tindakan}}, fokus: {resor:[nama]} atau {semua:true},
+   *   kertas: 'a3' | 'a3plus', dpi, citra, zonasi, nomorGrid, jalur,
+   *   judul, luasTeks: [[label, nilai]], dasar: [..], sumber: [..], catatan,
+   *   surat: {lampiran, nomor, tanggal}, ttd: [{peran, jabatan, nama, nip}], tempatTanggal,
+   *   instansi: [..], tahun, kemajuan: fn(teks)
+   * }
+   */
+  async function gambar(opsi) {
+    var D = opsi.data, dpi = opsi.dpi || 200, k = dpi / 25.4;
+    var W = 420, H = opsi.kertas === 'a3plus' ? 447 : 297, M = 10;
+    var TTD_H = opsi.kertas === 'a3plus' ? 150 : 50;
+    var ATAS = H - M - TTD_H - 3;          // batas bawah bagian peta + informasi tepi
+    var PANEL_W = 120, PANEL_X = W - M - PANEL_W;
+    var F = { x: M + 9, y: M + 9, w: PANEL_X - 4 - 9 - (M + 9), h: ATAS - 9 - (M + 9) }; // bingkai muka peta
+
+    var cv = document.createElement('canvas');
+    cv.width = Math.round(W * k); cv.height = Math.round(H * k);
+    var g = cv.getContext('2d');
+    g.scale(k, k);   // mulai sekarang satuan = mm
+    g.fillStyle = '#ffffff'; g.fillRect(0, 0, W, H);
+    g.lineJoin = 'round'; g.lineCap = 'round';
+
+    function huruf(ukuranPt, tebal, miring) {
+      g.font = (miring ? 'italic ' : '') + (tebal ? 'bold ' : '') + (ukuranPt * 0.3528).toFixed(3) + 'px ' + FONT;
+    }
+    function bungkus(teks, lebar) {
+      var hasil = [];
+      String(teks).split('\n').forEach(function (par) {
+        var kata = par.split(/\s+/).filter(Boolean), baris = '';
+        if (!kata.length) { hasil.push(''); return; }
+        kata.forEach(function (w) {
+          var coba = baris ? baris + ' ' + w : w;
+          if (g.measureText(coba).width > lebar && baris) { hasil.push(baris); baris = w; } else baris = coba;
+        });
+        hasil.push(baris);
+      });
+      return hasil;
+    }
+
+    // ---------------------------------------------------------------- cakupan dan skala
+    var fokusResor = D.resor.filter(function (r) { return opsi.fokus.semua || opsi.fokus.resor.indexOf(r.nama) >= 0; });
+    var bb = [Infinity, Infinity, -Infinity, -Infinity];
+    if (opsi.fokus.semua) poligonBbox(D.kawasan.poligon, bb);
+    fokusResor.forEach(function (r) { poligonBbox(r.poligon, bb); });
+    Object.keys(opsi.sel).forEach(function (id) { if (D.grid[id]) poligonBbox([[D.grid[id]]], bb); });
+    var cx = (bb[0] + bb[2]) / 2, cy = (bb[1] + bb[3]) / 2;
+    var lat0 = latDari(cy), cosL = Math.cos(lat0 * Math.PI / 180);
+    var lebarTanah = (bb[2] - bb[0]) * cosL, tinggiTanah = (bb[3] - bb[1]) * cosL;
+    var skala = SKALA[SKALA.length - 1];
+    for (var i = 0; i < SKALA.length; i++) {
+      if (lebarTanah * 1000 / SKALA[i] <= F.w * 0.94 && tinggiTanah * 1000 / SKALA[i] <= F.h * 0.94) { skala = SKALA[i]; break; }
+    }
+    var s = cosL * 1000 / skala;            // mm kertas per meter Mercator
+    var fx = F.x + F.w / 2, fy = F.y + F.h / 2;
+    function px(lon, lat) { var m = merc(lon, lat); return [fx + (m[0] - cx) * s, fy - (m[1] - cy) * s]; }
+    var batasM = { x0: cx - F.w / 2 / s, x1: cx + F.w / 2 / s, y0: cy - F.h / 2 / s, y1: cy + F.h / 2 / s };
+    var batasG = { lon0: lonDari(batasM.x0), lon1: lonDari(batasM.x1), lat0: latDari(batasM.y0), lat1: latDari(batasM.y1) };
+
+    function jalurPoligon(polys) {
+      g.beginPath();
+      polys.forEach(function (p) { p.forEach(function (ring) {
+        ring.forEach(function (c, j) { var q = px(c[0], c[1]); if (j) g.lineTo(q[0], q[1]); else g.moveTo(q[0], q[1]); });
+        g.closePath();
+      }); });
+    }
+
+    // ---------------------------------------------------------------- muka peta
+    g.save();
+    g.beginPath(); g.rect(F.x, F.y, F.w, F.h); g.clip();
+    var citraOk = false;
+    if (opsi.citra) {
+      if (opsi.kemajuan) opsi.kemajuan('Memuat citra satelit...');
+      citraOk = await gambarCitra(g, batasM, s, F, k);
+    }
+    if (!citraOk) {
+      g.fillStyle = '#f3f4ef'; g.fillRect(F.x, F.y, F.w, F.h);
+      jalurPoligon(D.kawasan.poligon); g.fillStyle = '#e4ecd9'; g.fill('evenodd');
+    }
+    if (opsi.zonasi) {
+      g.globalAlpha = citraOk ? 0.35 : 0.45;
+      D.zonasi.forEach(function (z) { jalurPoligon(z.poligon); g.fillStyle = ZONA[z.zona] || '#cccccc'; g.fill('evenodd'); });
+      g.globalAlpha = 1;
+    }
+    // sel grid
+    var alphaSel = citraOk ? 0.62 : 0.85;
+    var ukuranSel = 1e6 / skala; // mm per 1 km
+    Object.keys(D.grid).forEach(function (id) {
+      var ring = D.grid[id], sel = opsi.sel[id];
+      jalurPoligon([[ring]]);
+      if (sel && sel.kode) {
+        g.globalAlpha = alphaSel; g.fillStyle = TINDAKAN[sel.kode - 1].warna; g.fill(); g.globalAlpha = 1;
+      }
+      g.lineWidth = sel ? 0.12 : 0.08; g.strokeStyle = citraOk ? 'rgba(255,255,255,0.75)' : 'rgba(80,80,80,0.6)'; g.stroke();
+    });
+    // jalur
+    if (opsi.jalur) {
+      D.jalur.forEach(function (j) {
+        var st = JALUR[j.tipe] || JALUR['Jalan Lain'];
+        g.strokeStyle = citraOk && st.warna === '#1a1a1a' ? '#f5f0d8' : st.warna;
+        g.lineWidth = st.lebar; g.setLineDash(st.putus || []);
+        j.garis.forEach(function (ln) {
+          g.beginPath();
+          ln.forEach(function (c, n) { var q = px(c[0], c[1]); if (n) g.lineTo(q[0], q[1]); else g.moveTo(q[0], q[1]); });
+          g.stroke();
+        });
+      });
+      g.setLineDash([]);
+    }
+    // batas resor dan kawasan
+    D.resor.forEach(function (r) {
+      jalurPoligon(r.poligon);
+      g.setLineDash([1.6, 0.9]);
+      g.lineWidth = fokusResor.indexOf(r) >= 0 ? 0.55 : 0.35;
+      g.strokeStyle = citraOk ? '#e1b3ff' : WARNA_RESOR; g.stroke();
+    });
+    g.setLineDash([]);
+    jalurPoligon(D.kawasan.poligon); g.lineWidth = 0.7; g.strokeStyle = WARNA_KAWASAN; g.stroke();
+    // nomor Grid_ID
+    if (opsi.nomorGrid) {
+      var fs = Math.min(2.3, ukuranSel * 0.2);
+      if (fs >= 0.9) {
+        g.font = 'bold ' + fs.toFixed(2) + 'px ' + FONT; g.textAlign = 'center'; g.textBaseline = 'middle';
+        Object.keys(opsi.sel).forEach(function (id) {
+          var ring = D.grid[id]; if (!ring) return;
+          var sx = 0, sy = 0; ring.slice(0, 4).forEach(function (c) { sx += c[0]; sy += c[1]; });
+          var q = px(sx / 4, sy / 4);
+          g.lineWidth = fs * 0.28; g.strokeStyle = 'rgba(255,255,255,0.9)'; g.strokeText(id, q[0], q[1]);
+          g.fillStyle = '#111'; g.fillText(id, q[0], q[1]);
+        });
+      }
+    }
+    // graticule
+    var lebarDerajat = batasG.lon1 - batasG.lon0;
+    var langkah = [30, 60, 120, 300, 600, 900, 1800, 3600].map(function (d) { return d / 3600; })
+      .find(function (d) { return lebarDerajat / d <= 5; }) || 1;
+    var garisLon = [], garisLat = [];
+    for (var lo = Math.ceil(batasG.lon0 / langkah) * langkah; lo <= batasG.lon1; lo += langkah) garisLon.push(lo);
+    for (var la = Math.ceil(batasG.lat0 / langkah) * langkah; la <= batasG.lat1; la += langkah) garisLat.push(la);
+    g.strokeStyle = 'rgb(190,232,255)'; g.lineWidth = 0.25;
+    garisLon.forEach(function (v) { var x = px(v, lat0)[0]; g.beginPath(); g.moveTo(x, F.y); g.lineTo(x, F.y + F.h); g.stroke(); });
+    garisLat.forEach(function (v) { var y = px(lonDari(cx), v)[1]; g.beginPath(); g.moveTo(F.x, y); g.lineTo(F.x + F.w, y); g.stroke(); });
+    g.restore();
+
+    // bingkai dan angka koordinat
+    g.strokeStyle = '#000'; g.lineWidth = 0.5; g.strokeRect(F.x, F.y, F.w, F.h);
+    huruf(7); g.fillStyle = '#000';
+    garisLon.forEach(function (v) {
+      var x = px(v, lat0)[0];
+      g.lineWidth = 0.25; g.beginPath(); g.moveTo(x, F.y); g.lineTo(x, F.y - 2); g.moveTo(x, F.y + F.h); g.lineTo(x, F.y + F.h + 2); g.stroke();
+      g.textAlign = 'center'; g.textBaseline = 'bottom'; g.fillText(dms(v, 'x'), x, F.y - 2.6);
+      g.textBaseline = 'top'; g.fillText(dms(v, 'x'), x, F.y + F.h + 2.6);
+    });
+    garisLat.forEach(function (v) {
+      var y = px(lonDari(cx), v)[1];
+      g.lineWidth = 0.25; g.beginPath(); g.moveTo(F.x, y); g.lineTo(F.x - 2, y); g.moveTo(F.x + F.w, y); g.lineTo(F.x + F.w + 2, y); g.stroke();
+      g.save(); g.translate(F.x - 2.6, y); g.rotate(-Math.PI / 2); g.textAlign = 'center'; g.textBaseline = 'bottom'; g.fillText(dms(v, 'y'), 0, 0); g.restore();
+      g.save(); g.translate(F.x + F.w + 2.6, y); g.rotate(Math.PI / 2); g.textAlign = 'center'; g.textBaseline = 'bottom'; g.fillText(dms(v, 'y'), 0, 0); g.restore();
+    });
+
+    // ---------------------------------------------------------------- informasi tepi
+    var PX = PANEL_X, PW = PANEL_W, pad = 3, iw = PW - 2 * pad;
+    var y = M;
+    function kotak(tinggi) { g.strokeStyle = '#000'; g.lineWidth = 0.35; g.strokeRect(PX, y, PW, tinggi); var y0 = y; y += tinggi + 1.6; return y0; }
+    function teksBaris(lines, x, y0, jarak, rata) {
+      g.textAlign = rata || 'left'; g.textBaseline = 'top';
+      lines.forEach(function (l, n) { g.fillText(l, x, y0 + n * jarak); });
+      return lines.length * jarak;
+    }
+    g.fillStyle = '#000';
+
+    // 2 nomor surat (opsional)
+    var surat = opsi.surat || {};
+    if (surat.nomor || surat.lampiran) {
+      huruf(6.5);
+      var ls = bungkus(surat.lampiran || '', iw);
+      var tS = ls.length * 2.9 + (surat.nomor ? 2.9 : 0) + (surat.tanggal ? 2.9 : 0) + 2 * pad - 0.6;
+      var yS = kotak(tS), yy = yS + pad;
+      yy += teksBaris(ls, PX + pad, yy, 2.9);
+      if (surat.nomor) { g.fillText('Nomor', PX + pad, yy); g.fillText(': ' + surat.nomor, PX + pad + 16, yy); yy += 2.9; }
+      if (surat.tanggal) { g.fillText('Tanggal', PX + pad, yy); g.fillText(': ' + surat.tanggal, PX + pad + 16, yy); }
+    }
+
+    // 4 logo + 5 judul
+    var logo = await muatGambar(D.logo);
+    huruf(10, true);
+    var lj = bungkus(String(opsi.judul).toUpperCase(), iw - 4);
+    var tLogo = 15, tJudul = lj.length * 4.4;
+    var yJ = kotak(pad + tLogo + 2.5 + tJudul + pad);
+    if (logo) { var lw = tLogo * logo.width / logo.height; g.drawImage(logo, PX + PW / 2 - lw / 2, yJ + pad, lw, tLogo); }
+    huruf(10, true); teksBaris(lj, PX + PW / 2, yJ + pad + tLogo + 2.5, 4.4, 'center');
+
+    // 7 luas, 8 skala, 9 arah utara, 10 catatan proyeksi
+    var tInfo = 38;
+    var yI = kotak(tInfo);
+    huruf(7.5);
+    var yy2 = yI + pad;
+    var lebarLabel = 0;
+    (opsi.luasTeks || []).forEach(function (r) { lebarLabel = Math.max(lebarLabel, g.measureText(r[0]).width); });
+    (opsi.luasTeks || []).forEach(function (r) {
+      g.textAlign = 'left'; g.textBaseline = 'top';
+      g.fillText(r[0], PX + pad, yy2); g.fillText(': ' + r[1], PX + pad + lebarLabel + 1.5, yy2); yy2 += 3.4;
+    });
+    // skala angka + bar
+    var xb = PX + pad, yb = yI + 17;
+    huruf(9, true); g.textAlign = 'left'; g.textBaseline = 'top';
+    g.fillText('Skala 1 : ' + angkaID(skala), xb, yb - 5.6);
+    var pilihanKm = [0.25, 0.5, 1, 2, 2.5, 5, 10, 20], totalKm = 1;
+    pilihanKm.forEach(function (km) { if (km * 1e6 / skala <= 72) totalKm = km; });
+    var panjang = totalKm * 1e6 / skala, seg = 4;
+    for (var n = 0; n < seg; n++) {
+      g.fillStyle = n % 2 ? '#fff' : '#000';
+      g.fillRect(xb + panjang * n / seg, yb + 1.2, panjang / seg, 1.6);
+    }
+    g.strokeStyle = '#000'; g.lineWidth = 0.2; g.strokeRect(xb, yb + 1.2, panjang, 1.6);
+    huruf(6.5); g.fillStyle = '#000'; g.textAlign = 'center'; g.textBaseline = 'top';
+    [0, 0.5, 1].forEach(function (f) {
+      var v = totalKm * f, t = (v < 1 && v > 0) ? angkaID(v * 1000) + ' m' : angkaID(v, v % 1 ? 1 : 0);
+      if (f === 1) t = angkaID(totalKm, totalKm % 1 ? 1 : 0) + ' km';
+      if (f === 0) t = '0';
+      g.fillText(t, xb + panjang * f, yb + 3.6);
+    });
+    // arah utara
+    var ax = PX + PW - pad - 9, ay = yI + 7;
+    huruf(10, true); g.textAlign = 'center'; g.textBaseline = 'top'; g.fillText('U', ax, ay - 1);
+    g.beginPath(); g.moveTo(ax, ay + 3.5); g.lineTo(ax - 3.2, ay + 15); g.lineTo(ax, ay + 12.5); g.closePath(); g.fillStyle = '#000'; g.fill();
+    g.beginPath(); g.moveTo(ax, ay + 3.5); g.lineTo(ax + 3.2, ay + 15); g.lineTo(ax, ay + 12.5); g.closePath(); g.fillStyle = '#fff'; g.fill();
+    g.lineWidth = 0.3; g.strokeStyle = '#000'; g.beginPath(); g.moveTo(ax, ay + 3.5); g.lineTo(ax - 3.2, ay + 15); g.lineTo(ax, ay + 12.5); g.lineTo(ax + 3.2, ay + 15); g.closePath(); g.stroke();
+    // catatan proyeksi
+    huruf(7); g.fillStyle = '#000'; g.textAlign = 'left'; g.textBaseline = 'top';
+    var yp = yI + 27.5;
+    [['Sistem Proyeksi', 'Mercator'], ['Sistem Koordinat', 'Geografis (derajat, menit, detik)'], ['Datum', 'WGS 1984/SRGI']].forEach(function (r) {
+      g.fillText(r[0], PX + pad, yp); g.fillText(': ' + r[1], PX + pad + 24, yp); yp += 3.2;
+    });
+
+    // 11 keterangan
+    var adaKode = {};
+    Object.keys(opsi.sel).forEach(function (id) { var c = opsi.sel[id].kode; if (c) adaKode[c] = (adaKode[c] || 0) + 1; });
+    var item = [];
+    TINDAKAN.forEach(function (t) { if (adaKode[t.kode]) item.push({ jenis: 'isi', warna: t.warna, teks: t.kode + '. ' + t.nama + ' (' + adaKode[t.kode] + ' sel)' }); });
+    item.push({ jenis: 'garis', warna: WARNA_KAWASAN, lebar: 0.7, teks: 'Batas kawasan TN Tambora' });
+    item.push({ jenis: 'garis', warna: WARNA_RESOR, lebar: 0.5, putus: [1.6, 0.9], teks: 'Batas resor 2026' });
+    item.push({ jenis: 'kotak', teks: 'Grid 1 km (nomor Grid_ID)' });
+    if (opsi.jalur) {
+      var adaTipe = {};
+      D.jalur.forEach(function (j) { adaTipe[j.tipe] = true; });
+      Object.keys(JALUR).forEach(function (t) { if (adaTipe[t]) item.push({ jenis: 'garis', warna: JALUR[t].warna, lebar: JALUR[t].lebar, putus: JALUR[t].putus, teks: t }); });
+    }
+    if (opsi.zonasi) {
+      var adaZona = {};
+      D.zonasi.forEach(function (z) { adaZona[z.zona] = true; });
+      Object.keys(ZONA).forEach(function (z) { if (adaZona[z]) item.push({ jenis: 'isi', warna: ZONA[z], alpha: 0.5, teks: z }); });
+    }
+    var tBaris = 3.6, kolom2 = item.length > 12;
+    var nBaris = kolom2 ? Math.ceil(item.length / 2) : item.length;
+    var tKet = pad + 4.5 + nBaris * tBaris + pad - 0.6;
+    var yK = kotak(tKet);
+    huruf(8, true); g.fillStyle = '#000'; g.textAlign = 'center'; g.textBaseline = 'top'; g.fillText('KETERANGAN', PX + PW / 2, yK + pad - 0.4);
+    huruf(6.5);
+    var lebarKol0 = kolom2 ? iw * 0.6 : iw, lebarKol1 = iw - lebarKol0;
+    item.forEach(function (it, n) {
+      var kol = kolom2 && n >= nBaris ? 1 : 0, br = kol ? n - nBaris : n;
+      var lebarKol = kol ? lebarKol1 : lebarKol0, x0 = PX + pad + kol * lebarKol0, y0 = yK + pad + 4.5 + br * tBaris;
+      if (it.jenis === 'isi') { g.globalAlpha = it.alpha || 0.85; g.fillStyle = it.warna; g.fillRect(x0, y0 + 0.3, 6, 2.6); g.globalAlpha = 1; g.strokeStyle = '#333'; g.lineWidth = 0.15; g.strokeRect(x0, y0 + 0.3, 6, 2.6); }
+      if (it.jenis === 'kotak') { g.strokeStyle = '#555'; g.lineWidth = 0.2; g.strokeRect(x0, y0 + 0.3, 6, 2.6); }
+      if (it.jenis === 'garis') { g.strokeStyle = it.warna; g.lineWidth = it.lebar; g.setLineDash(it.putus || []); g.beginPath(); g.moveTo(x0, y0 + 1.6); g.lineTo(x0 + 6, y0 + 1.6); g.stroke(); g.setLineDash([]); }
+      g.fillStyle = '#000'; g.textAlign = 'left'; g.textBaseline = 'top';
+      var t = it.teks; while (g.measureText(t).width > lebarKol - 9 && t.length > 4) t = t.slice(0, -2);
+      if (t !== it.teks) t = t.slice(0, -1) + '…';
+      g.fillText(t, x0 + 7.5, y0 + 0.2);
+    });
+
+    // 12 dasar dan sumber
+    huruf(6.2);
+    var baris = [];
+    function tambahDaftar(judul, daftar) {
+      if (!daftar || !daftar.length) return;
+      baris.push({ t: judul, tebal: true });
+      daftar.forEach(function (d, n) {
+        bungkus((n + 1) + '. ' + d, iw - 1).forEach(function (l, j) { baris.push({ t: (j ? '    ' : '') + l }); });
+      });
+    }
+    tambahDaftar('Dasar:', opsi.dasar);
+    tambahDaftar('Sumber Data:', (opsi.sumber || []).filter(function (l) { return citraOk || !/citra|imagery/i.test(l); }));
+    var tSum = pad + baris.length * 2.75 + pad - 0.8;
+    var yD = kotak(tSum);
+    baris.forEach(function (b, n) { huruf(6.2, b.tebal); g.fillStyle = '#000'; g.textAlign = 'left'; g.textBaseline = 'top'; g.fillText(b.t, PX + pad, yD + pad + n * 2.75); });
+
+    // 13 catatan
+    if (opsi.catatan) {
+      huruf(6.2, false, true);
+      var lc = bungkus(opsi.catatan, iw - 1);
+      var yC = kotak(pad + 2.9 + lc.length * 2.75 + pad - 0.8);
+      g.fillStyle = '#000'; g.textAlign = 'left'; g.textBaseline = 'top';
+      g.fillText('Catatan :', PX + pad, yC + pad);
+      lc.forEach(function (l, n) { g.fillText(l, PX + pad, yC + pad + 2.9 + n * 2.75); });
+    }
+
+    // 14 peta situasi (kiri) dan 16 instansi + tahun (kanan) mengisi sisa ruang panel
+    var tBawah = ATAS - y;
+    var wSit = PW * 0.6, xIn = PX + wSit + 1.6, wIn = PW - wSit - 1.6;
+    g.strokeStyle = '#000'; g.lineWidth = 0.35; g.strokeRect(PX, y, wSit, tBawah); g.strokeRect(xIn, y, wIn, tBawah);
+    if (tBawah > 24) await petaSituasi(g, D, fokusResor, opsi.fokus.semua, batasM, { x: PX, y: y, w: wSit, h: tBawah }, huruf);
+    huruf(7, true);
+    var instBaris = [];
+    (opsi.instansi || []).concat([String(opsi.tahun || '')]).forEach(function (t, n, a) {
+      if (n === a.length - 1) instBaris.push('');
+      bungkus(String(t).toUpperCase(), wIn - 4).forEach(function (l) { instBaris.push(l); });
+    });
+    var jarakIn = 3.1, yIn = y + (tBawah - instBaris.length * jarakIn) / 2;
+    g.fillStyle = '#000';
+    teksBaris(instBaris, xIn + wIn / 2, yIn, jarakIn, 'center');
+
+    // ---------------------------------------------------------------- 17 tanda tangan para pihak
+    var TY = H - M - TTD_H, TW = W - 2 * M;
+    g.strokeStyle = '#000'; g.lineWidth = 0.35; g.strokeRect(M, TY, TW, TTD_H);
+    var ttd = opsi.ttd || [], lebarT = TW / Math.max(ttd.length, 1);
+    var tinggiIsi = 40, yT = TY + (TTD_H - tinggiIsi) / 2;
+    if (opsi.tempatTanggal) { huruf(8); g.fillStyle = '#000'; g.textAlign = 'center'; g.textBaseline = 'top'; g.fillText(opsi.tempatTanggal, M + lebarT * (ttd.length - 0.5), yT - 1); }
+    ttd.forEach(function (t, n) {
+      var xc = M + lebarT * (n + 0.5);
+      if (n) { g.strokeStyle = '#999'; g.lineWidth = 0.2; g.beginPath(); g.moveTo(M + lebarT * n, TY + 3); g.lineTo(M + lebarT * n, TY + TTD_H - 3); g.stroke(); }
+      g.fillStyle = '#000'; g.textAlign = 'center'; g.textBaseline = 'top';
+      huruf(8); g.fillText(t.peran || '', xc, yT + 3.5);
+      huruf(8, true);
+      bungkus(t.jabatan || '', lebarT - 10).forEach(function (l, j) { g.fillText(l, xc, yT + 7.2 + j * 3.4); });
+      huruf(8.5, true);
+      var nama = t.nama || '(..........................................)';
+      g.fillText(nama, xc, yT + 30);
+      var wn = g.measureText(nama).width;
+      if (t.nama) { g.lineWidth = 0.25; g.strokeStyle = '#000'; g.beginPath(); g.moveTo(xc - wn / 2, yT + 33.4); g.lineTo(xc + wn / 2, yT + 33.4); g.stroke(); }
+      huruf(8); g.fillText('NIP. ' + (t.nip || '...............................'), xc, yT + 34.3);
+    });
+
+    return { kanvas: cv, skala: skala, citraOk: citraOk, lebarMm: W, tinggiMm: H };
+  }
+
+  async function gambarCitra(g, bm, s, F, k) {
+    var lebarDunia = 2 * Math.PI * R;
+    var pxPerMeter = s * k;                       // piksel kanvas per meter Mercator
+    var z = Math.max(0, Math.min(17, Math.round(Math.log2(lebarDunia * pxPerMeter / 256))));
+    var n = Math.pow(2, z), ukuran = lebarDunia / n;
+    var tx0 = Math.floor((bm.x0 + lebarDunia / 2) / ukuran), tx1 = Math.floor((bm.x1 + lebarDunia / 2) / ukuran);
+    var ty0 = Math.floor((lebarDunia / 2 - bm.y1) / ukuran), ty1 = Math.floor((lebarDunia / 2 - bm.y0) / ukuran);
+    var tugas = [];
+    for (var tx = tx0; tx <= tx1; tx++) for (var ty = ty0; ty <= ty1; ty++) tugas.push([tx, ty]);
+    if (tugas.length > 400) return false;
+    var hasil = [], idx = 0, berhasil = 0;
+    async function pekerja() {
+      while (idx < tugas.length) {
+        var t = tugas[idx++];
+        var img = await muatGambar('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/' + z + '/' + t[1] + '/' + t[0], 10000);
+        hasil.push({ t: t, img: img });
+      }
+    }
+    await Promise.all([0, 1, 2, 3, 4, 5, 6, 7].map(pekerja));
+    var cx = (bm.x0 + bm.x1) / 2, cy = (bm.y0 + bm.y1) / 2, fx = F.x + F.w / 2, fy = F.y + F.h / 2;
+    hasil.forEach(function (h) {
+      if (!h.img) return;
+      var X0 = h.t[0] * ukuran - lebarDunia / 2, Y0 = lebarDunia / 2 - h.t[1] * ukuran;
+      var x = fx + (X0 - cx) * s, yy = fy - (Y0 - cy) * s, w = ukuran * s;
+      g.drawImage(h.img, x, yy, w + 0.05, w + 0.05);
+      berhasil++;
+    });
+    if (!berhasil) return false;
+    try { g.getImageData(0, 0, 1, 1); } catch (e) { return false; }
+    return true;
+  }
+
+  async function petaSituasi(g, D, fokusResor, semua, bm, kotak, huruf) {
+    var pad = 3;
+    huruf(8, true); g.fillStyle = '#000'; g.textAlign = 'center'; g.textBaseline = 'top';
+    g.fillText('PETA SITUASI', kotak.x + kotak.w / 2, kotak.y + pad - 0.4);
+    var area = { x: kotak.x + pad, y: kotak.y + pad + 4.5, w: kotak.w - 2 * pad, h: kotak.h - 2 * pad - 9.5 };
+    var bg = poligonBbox(D.kawasan.poligon, [Infinity, Infinity, -Infinity, -Infinity]);
+    var bb = bg;
+    var mx = (bb[2] - bb[0]) * 0.12, my = (bb[3] - bb[1]) * 0.12;
+    bb = [bb[0] - mx, bb[1] - my, bb[2] + mx, bb[3] + my];
+    var s = Math.min(area.w / (bb[2] - bb[0]), area.h / (bb[3] - bb[1]));
+    var cx = (bb[0] + bb[2]) / 2, cy = (bb[1] + bb[3]) / 2, fx = area.x + area.w / 2, fy = area.y + area.h / 2;
+    function px(lon, lat) { var m = merc(lon, lat); return [fx + (m[0] - cx) * s, fy - (m[1] - cy) * s]; }
+    function jalur(polys) {
+      g.beginPath();
+      polys.forEach(function (p) { p.forEach(function (ring) { ring.forEach(function (c, j) { var q = px(c[0], c[1]); if (j) g.lineTo(q[0], q[1]); else g.moveTo(q[0], q[1]); }); g.closePath(); }); });
+    }
+    g.save(); g.beginPath(); g.rect(area.x, area.y, area.w, area.h); g.clip();
+    g.fillStyle = '#dcebf5'; g.fillRect(area.x, area.y, area.w, area.h);
+    jalur(D.kawasan.poligon); g.fillStyle = '#eef2df'; g.fill('evenodd');
+    D.resor.forEach(function (r) {
+      jalur(r.poligon);
+      if (semua || fokusResor.indexOf(r) >= 0) { g.fillStyle = '#f2c3a6'; g.fill('evenodd'); }
+      g.strokeStyle = WARNA_RESOR; g.lineWidth = 0.18; g.setLineDash([0.8, 0.5]); g.stroke(); g.setLineDash([]);
+    });
+    jalur(D.kawasan.poligon); g.strokeStyle = WARNA_KAWASAN; g.lineWidth = 0.35; g.stroke();
+    // nama resor
+    huruf(5); g.fillStyle = '#333'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    D.resor.forEach(function (r) {
+      var b2 = poligonBbox(r.poligon, [Infinity, Infinity, -Infinity, -Infinity]);
+      var q = [fx + ((b2[0] + b2[2]) / 2 - cx) * s, fy - ((b2[1] + b2[3]) / 2 - cy) * s];
+      g.fillText(r.nama, q[0], q[1]);
+    });
+    // kotak lokasi yang dipetakan
+    if (!semua) {
+      var a = [fx + (bm.x0 - cx) * s, fy - (bm.y1 - cy) * s], b = [fx + (bm.x1 - cx) * s, fy - (bm.y0 - cy) * s];
+      g.strokeStyle = '#e00000'; g.lineWidth = 0.5; g.strokeRect(a[0], a[1], b[0] - a[0], b[1] - a[1]);
+    }
+    g.restore();
+    g.strokeStyle = '#000'; g.lineWidth = 0.2; g.strokeRect(area.x, area.y, area.w, area.h);
+    // skala angka saja (aturan peta situasi) dan arah utara kecil
+    var lat0 = latDari(cy), skalaSit = Math.round(Math.cos(lat0 * Math.PI / 180) * 1000 / s / 10000) * 10000;
+    huruf(6.5); g.fillStyle = '#000'; g.textAlign = 'left'; g.textBaseline = 'top';
+    g.fillText('Skala 1 : ' + angkaID(skalaSit), area.x, area.y + area.h + 1.2);
+    g.textAlign = 'right';
+    if (!semua) {
+      g.strokeStyle = '#e00000'; g.lineWidth = 0.5; g.strokeRect(area.x + area.w - 30, area.y + area.h + 1.5, 3.5, 2.2);
+      g.fillText('Lokasi yang dipetakan', area.x + area.w, area.y + area.h + 1.2);
+    }
+    var ux = area.x + 5, uy = area.y + 2;
+    huruf(6, true); g.textAlign = 'center'; g.textBaseline = 'top'; g.fillStyle = '#000'; g.fillText('U', ux, uy);
+    g.beginPath(); g.moveTo(ux, uy + 2.6); g.lineTo(ux - 1.3, uy + 7); g.lineTo(ux, uy + 6); g.lineTo(ux + 1.3, uy + 7); g.closePath(); g.fill();
+  }
+
+  window.PetaGrid = { gambar: gambar, TINDAKAN: TINDAKAN, SKALA: SKALA };
+})();

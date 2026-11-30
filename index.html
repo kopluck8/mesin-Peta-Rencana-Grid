@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mesin Peta Rencana Grid</title>
+<link rel="icon" href="img/logo.png">
+<style>
+  :root { --hijau:#1f5c4a; --hijau2:#2a7f73; --garis:#d5dcd8; --latar:#f4f6f5; --teks:#1d2421; --redup:#5d6a64; --peringatan:#9a5b00; }
+  * { box-sizing: border-box; }
+  body { margin:0; font: 14px/1.45 Arial, "Liberation Sans", Helvetica, sans-serif; color:var(--teks); background:var(--latar); }
+  header { display:flex; align-items:center; gap:14px; padding:12px 20px; background:var(--hijau); color:#fff; }
+  header img { height:40px; background:#fff; border-radius:4px; padding:2px 4px; }
+  header h1 { font-size:18px; margin:0; }
+  header p { margin:0; font-size:12px; opacity:.85; }
+  main { display:grid; grid-template-columns: minmax(340px, 470px) 1fr; gap:16px; padding:16px; align-items:start; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  .panel { background:#fff; border:1px solid var(--garis); border-radius:8px; padding:14px 16px; margin-bottom:14px; }
+  .panel h2 { font-size:14px; margin:0 0 10px; color:var(--hijau); display:flex; gap:8px; align-items:center; }
+  .panel h2 .no { display:inline-grid; place-items:center; width:22px; height:22px; border-radius:50%; background:var(--hijau); color:#fff; font-size:12px; }
+  label { display:block; font-size:12px; color:var(--redup); margin:8px 0 3px; }
+  input[type=text], input[type=date], select, textarea { width:100%; padding:7px 8px; border:1px solid var(--garis); border-radius:5px; font:inherit; color:inherit; background:#fff; }
+  textarea { min-height:70px; resize:vertical; font-size:12.5px; }
+  .baris { display:flex; gap:8px; } .baris > * { flex:1; }
+  .pilih { display:flex; gap:6px; flex-wrap:wrap; }
+  .pilih label { margin:0; display:flex; gap:6px; align-items:center; padding:6px 10px; border:1px solid var(--garis); border-radius:5px; color:var(--teks); font-size:13px; cursor:pointer; }
+  .pilih input:checked + span { font-weight:bold; color:var(--hijau); }
+  .cek label { display:flex; gap:6px; align-items:center; color:var(--teks); font-size:13px; margin:4px 0; }
+  .berkas { font-size:12.5px; margin-top:8px; }
+  .berkas div { padding:5px 8px; border-left:3px solid var(--hijau2); background:#f1f7f5; margin-bottom:4px; }
+  .berkas .warn { border-color:var(--peringatan); background:#fdf5e6; color:var(--peringatan); }
+  .ttd { border:1px solid var(--garis); border-radius:6px; padding:8px 10px; margin-bottom:8px; }
+  .ttd b { font-size:12.5px; }
+  button { font:inherit; padding:9px 14px; border-radius:6px; border:1px solid var(--hijau); background:#fff; color:var(--hijau); cursor:pointer; }
+  button.utama { background:var(--hijau); color:#fff; font-weight:bold; }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  .tombol { display:flex; gap:8px; flex-wrap:wrap; }
+  #status { font-size:12.5px; color:var(--redup); margin-top:8px; min-height:18px; }
+  .pratinjau { position:sticky; top:12px; }
+  .pratinjau .bingkai { background:#e9edeb; border:1px solid var(--garis); border-radius:8px; min-height:420px; display:grid; place-items:center; overflow:auto; padding:10px; }
+  .pratinjau canvas { max-width:100%; height:auto; box-shadow:0 1px 6px rgba(0,0,0,.25); background:#fff; }
+  .kosong { color:var(--redup); text-align:center; padding:40px; }
+  details summary { cursor:pointer; color:var(--hijau); font-size:13px; margin:6px 0; }
+  .kecil { font-size:12px; color:var(--redup); }
+</style>
+</head>
+<body>
+<header>
+  <img src="img/logo.png" alt="">
+  <div>
+    <h1>Mesin Peta Rencana Grid</h1>
+    <p>Balai Taman Nasional Tambora · peta rencana kegiatan RBM berbasis SMART dari templat Olah_Data</p>
+  </div>
+</header>
+<main>
+<section>
+  <div class="panel">
+    <h2><span class="no">1</span>Tingkat peta</h2>
+    <div class="pilih" id="tingkat">
+      <label><input type="radio" name="tingkat" value="resor" checked><span>Resor</span></label>
+      <label><input type="radio" name="tingkat" value="sptn"><span>SPTN Wilayah</span></label>
+      <label><input type="radio" name="tingkat" value="balai"><span>Balai</span></label>
+    </div>
+    <label for="wilayah">Wilayah yang dipetakan</label>
+    <select id="wilayah"></select>
+  </div>
+
+  <div class="panel">
+    <h2><span class="no">2</span>Berkas Excel hasil olah data</h2>
+    <input type="file" id="berkas" accept=".xlsx,.xlsm" multiple>
+    <p class="kecil">Pilih berkas Olah_Data_v4 (atau KUNCI) setelah lembar S2_Rencana_2027 terisi dan disimpan di Excel. Untuk peta SPTN atau Balai, pilih berkas semua resor sekaligus.</p>
+    <div class="berkas" id="daftarBerkas"></div>
+  </div>
+
+  <div class="panel">
+    <h2><span class="no">3</span>Penanda tangan</h2>
+    <div id="ttd"></div>
+    <div class="baris">
+      <div><label for="tempat">Tempat</label><input type="text" id="tempat" value="Dompu"></div>
+      <div><label for="tanggal">Tanggal</label><input type="date" id="tanggal"></div>
+    </div>
+    <details>
+      <summary>Nomor surat (bila peta menjadi lampiran)</summary>
+      <label for="lampiran">Lampiran</label><input type="text" id="lampiran" placeholder="contoh: Lampiran Surat Kepala Resor">
+      <div class="baris">
+        <div><label for="nomor">Nomor</label><input type="text" id="nomor"></div>
+        <div><label for="tglSurat">Tanggal surat</label><input type="text" id="tglSurat"></div>
+      </div>
+    </details>
+  </div>
+
+  <div class="panel">
+    <h2><span class="no">4</span>Isi dan tampilan peta</h2>
+    <label for="judul">Judul peta</label>
+    <textarea id="judul" style="min-height:52px"></textarea>
+    <div class="baris">
+      <div><label for="kertas">Kertas</label>
+        <select id="kertas">
+          <option value="a3">A3 lanskap (42 × 29,7 cm), lajur tanda tangan di bawah</option>
+          <option value="a3plus">A3 + 15 cm untuk tanda tangan (42 × 44,7 cm)</option>
+        </select></div>
+      <div style="max-width:120px"><label for="dpi">Resolusi</label>
+        <select id="dpi"><option value="200">200 dpi</option><option value="300">300 dpi</option></select></div>
+    </div>
+    <div class="cek">
+      <label><input type="checkbox" id="citra" checked> Citra satelit sebagai latar (perlu internet)</label>
+      <label><input type="checkbox" id="jalur" checked> Jalan dan jalur</label>
+      <label><input type="checkbox" id="nomorGrid" checked> Nomor Grid_ID di tiap sel</label>
+      <label><input type="checkbox" id="zonasi"> Zonasi (diarsir di bawah sel)</label>
+    </div>
+    <details>
+      <summary>Dasar, sumber data, dan catatan</summary>
+      <label for="dasar">Dasar (satu baris satu butir)</label><textarea id="dasar"></textarea>
+      <label for="sumber">Sumber data (satu baris satu butir)</label><textarea id="sumber" style="min-height:150px"></textarea>
+      <label for="catatan">Catatan</label><textarea id="catatan"></textarea>
+      <button type="button" id="isiUlang" style="margin-top:6px">Kembalikan isi bawaan</button>
+    </details>
+  </div>
+
+  <div class="panel">
+    <div class="tombol">
+      <button class="utama" id="buat" disabled>Buat peta</button>
+      <button id="unduhPdf" disabled>Unduh PDF</button>
+      <button id="unduhJpg" disabled>Unduh JPEG</button>
+    </div>
+    <div id="status">Pilih berkas Excel terlebih dahulu.</div>
+  </div>
+</section>
+
+<section class="pratinjau">
+  <div class="bingkai" id="bingkai"><div class="kosong">Pratinjau peta muncul di sini setelah tombol <b>Buat peta</b> ditekan.</div></div>
+</section>
+</main>
+
+<script src="lib/xlsx.full.min.js"></script>
+<script src="lib/jspdf.umd.min.js"></script>
+<script src="data/peta.js"></script>
+<script src="js/peta.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
