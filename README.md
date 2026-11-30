@@ -3,11 +3,11 @@
 Generator peta **Rencana Pelaksanaan Kegiatan Resort Based Management Berbasis SMART** Balai Taman Nasional Tambora.
 Masukkan berkas Excel hasil olah data (templat `Olah_Data_v4_<Resor>.xlsx`), isi nama penanda tangan, lalu unduh peta sebagai **PDF** atau **JPEG**. Tidak perlu ArcGIS.
 
-Tata letak mengikuti spesifikasi peta cetak (Gambar 23, peta yang ditandatangani para pihak): muka peta di kiri, informasi tepi di kanan (logo, judul, luas, skala angka dan batang, arah utara, catatan proyeksi, keterangan, dasar dan sumber data, catatan, peta situasi, instansi dan tahun), lajur tanda tangan di bawah. Datum WGS 1984/SRGI, koordinat geografis derajat-menit-detik, garis grid biru (R190 G232 B255).
+Tata letak mengacu spesifikasi peta cetak (peta yang ditandatangani para pihak) dalam satu lembar A3 lanskap berbingkai: muka peta di kiri, informasi tepi di kanan (logo, judul, luas, skala angka dan batang, arah utara, catatan proyeksi, keterangan, dasar dan sumber data, catatan, peta situasi, tiga kolom tanda tangan tepat di bawah peta situasi, instansi dan tahun paling bawah). Datum WGS 1984/SRGI, koordinat geografis derajat-menit-detik, garis grid biru (R190 G232 B255).
 
 ## Cara memakai
 
-1. Buka halaman generator (GitHub Pages repo ini), atau unduh repo sebagai ZIP (**Code → Download ZIP**), ekstrak, lalu klik dua kali `index.html`. Semua data peta sudah ada di dalam folder; internet hanya dipakai untuk citra satelit.
+1. Buka halaman generator (GitHub Pages repo ini), atau unduh repo sebagai ZIP (**Code → Download ZIP**), ekstrak, lalu klik dua kali `index.html`. Semua data peta sudah ada di dalam folder; internet hanya dipakai untuk peta dasar (OpenStreetMap atau citra satelit Esri). OpenStreetMap paling andal bila dibuka lewat GitHub Pages.
 2. Pilih **tingkat peta**: Resor, SPTN Wilayah, atau Balai.
 3. Pilih berkas Excel. Untuk peta SPTN atau Balai, pilih berkas semua resor sekaligus (bisa ditambah bertahap).
    - Lembar yang dibaca: `S2_Rencana_2027` (Grid_ID dan Tindakan per sel, ringkasan hari patroli) dan `Ambang` (resor terpilih, tahun rencana).
@@ -27,10 +27,10 @@ Nama penanda tangan disimpan di peramban (browser) yang dipakai saja, tidak diki
 - Skala dipilih otomatis (1:10.000 sampai 1:250.000) supaya wilayah muat di muka peta.
 - Catatan bawaan memuat hari patroli tersedia, kebutuhan, dan selisihnya (dijumlah untuk SPTN dan Balai).
 
-## Kertas
+## Kertas dan peta dasar
 
-- **A3 lanskap** (42 × 29,7 cm) dengan lajur tanda tangan di bawah.
-- **A3 + 15 cm** (42 × 44,7 cm), tambahan ruang tanda tangan sesuai aturan peta yang ditandatangani.
+- Kertas A3 lanskap (42 × 29,7 cm), resolusi 200 atau 300 dpi.
+- Peta dasar: OpenStreetMap (bawaan, atribusi otomatis masuk sumber data), citra satelit Esri, atau tanpa peta dasar. Bila tidak ada internet, peta tetap jadi dengan latar polos.
 
 ## Memperbarui lapisan peta
 
@@ -48,4 +48,4 @@ Settings → Pages → Build and deployment → Source: **Deploy from a branch**
 
 ## Pustaka
 
-SheetJS (xlsx 0.18.5) dan jsPDF 2.5.1 disertakan di `lib/`. Citra latar: Esri World Imagery.
+SheetJS (xlsx 0.18.5) dan jsPDF 2.5.1 disertakan di `lib/`. Peta dasar: © kontributor OpenStreetMap (ODbL) atau Esri World Imagery.

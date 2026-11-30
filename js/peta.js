@@ -1,7 +1,7 @@
 /*
  * Penggambar peta rencana grid (kanvas). Tata letak mengikuti "Tata Letak Informasi Peta yang
  * Ditandatangani Para Pihak" (spesifikasi peta cetak KLHK): muka peta di kiri, informasi tepi di
- * kanan, kolom tanda tangan di bawah. Semua ukuran dalam milimeter kertas.
+ * kanan; tanda tangan di panel kanan di bawah peta situasi, instansi paling bawah. Semua ukuran dalam milimeter kertas.
  */
 (function () {
   'use strict';
@@ -28,6 +28,13 @@
     'Jalur Pendakian': { warna: '#7a3e12', lebar: 0.45, putus: [2.2, 1.1] },
     'Jalur Eksplorasi': { warna: '#1a1a1a', lebar: 0.3, putus: [0.6, 0.8] },
     'Jalan Lain': { warna: '#8a8a8a', lebar: 0.4, putus: null }
+  };
+  // Peta dasar. OSM: ubin dimuat seperlunya untuk satu peta (kebijakan ubin OSM), atribusi wajib.
+  var LATAR = {
+    osm: { nama: 'OpenStreetMap', url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', zMaks: 18, geserZ: -1, pekerja: 2, gelap: false,
+      sumber: 'Peta dasar OpenStreetMap, \u00a9 kontributor OpenStreetMap (ODbL)' },
+    esri: { nama: 'citra satelit Esri', url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', zMaks: 17, geserZ: 0, pekerja: 8, gelap: true,
+      sumber: 'Citra World Imagery, Esri' }
   };
   var WARNA_KAWASAN = '#8b1a1a', WARNA_RESOR = '#6a1b9a';
 
@@ -70,7 +77,7 @@
   /**
    * opsi: {
    *   data (PETA_DATA), sel: {Grid_ID: {kode, tindakan}}, fokus: {resor:[nama]} atau {semua:true},
-   *   kertas: 'a3' | 'a3plus', dpi, citra, zonasi, nomorGrid, jalur,
+   *   dpi, latar ('osm' | 'esri' | ''), zonasi, nomorGrid, jalur,
    *   judul, luasTeks: [[label, nilai]], dasar: [..], sumber: [..], catatan,
    *   surat: {lampiran, nomor, tanggal}, ttd: [{peran, jabatan, nama, nip}], tempatTanggal,
    *   instansi: [..], tahun, kemajuan: fn(teks)
@@ -78,9 +85,8 @@
    */
   async function gambar(opsi) {
     var D = opsi.data, dpi = opsi.dpi || 200, k = dpi / 25.4;
-    var W = 420, H = opsi.kertas === 'a3plus' ? 447 : 297, M = 10;
-    var TTD_H = opsi.kertas === 'a3plus' ? 150 : 50;
-    var ATAS = H - M - TTD_H - 3;          // batas bawah bagian peta + informasi tepi
+    var W = 420, H = 297, M = 10;
+    var ATAS = H - M;                      // batas bawah bagian peta + informasi tepi
     var PANEL_W = 120, PANEL_X = W - M - PANEL_W;
     var F = { x: M + 9, y: M + 9, w: PANEL_X - 4 - 9 - (M + 9), h: ATAS - 9 - (M + 9) }; // bingkai muka peta
 
@@ -138,12 +144,13 @@
     // ---------------------------------------------------------------- muka peta
     g.save();
     g.beginPath(); g.rect(F.x, F.y, F.w, F.h); g.clip();
-    var citraOk = false;
-    if (opsi.citra) {
-      if (opsi.kemajuan) opsi.kemajuan('Memuat citra satelit...');
-      citraOk = await gambarCitra(g, batasM, s, F, k);
+    var latar = LATAR[opsi.latar] || null, latarOk = false;
+    if (latar) {
+      if (opsi.kemajuan) opsi.kemajuan('Memuat peta dasar ' + latar.nama + '...');
+      latarOk = await gambarCitra(g, batasM, s, F, k, latar);
     }
-    if (!citraOk) {
+    var citraOk = latarOk && latar.gelap;   // gaya garis terang di atas citra satelit
+    if (!latarOk) {
       g.fillStyle = '#f3f4ef'; g.fillRect(F.x, F.y, F.w, F.h);
       jalurPoligon(D.kawasan.poligon); g.fillStyle = '#e4ecd9'; g.fill('evenodd');
     }
@@ -351,7 +358,7 @@
       });
     }
     tambahDaftar('Dasar:', opsi.dasar);
-    tambahDaftar('Sumber Data:', (opsi.sumber || []).filter(function (l) { return citraOk || !/citra|imagery/i.test(l); }));
+    tambahDaftar('Sumber Data:', (opsi.sumber || []).concat(latarOk ? [latar.sumber + ', ' + new Date().getFullYear()] : []));
     var tSum = pad + baris.length * 2.75 + pad - 0.8;
     var yD = kotak(tSum);
     baris.forEach(function (b, n) { huruf(6.2, b.tebal); g.fillStyle = '#000'; g.textAlign = 'left'; g.textBaseline = 'top'; g.fillText(b.t, PX + pad, yD + pad + n * 2.75); });
@@ -366,49 +373,61 @@
       lc.forEach(function (l, n) { g.fillText(l, PX + pad, yC + pad + 2.9 + n * 2.75); });
     }
 
-    // 14 peta situasi (kiri) dan 16 instansi + tahun (kanan) mengisi sisa ruang panel
-    var tBawah = ATAS - y;
-    var wSit = PW * 0.6, xIn = PX + wSit + 1.6, wIn = PW - wSit - 1.6;
-    g.strokeStyle = '#000'; g.lineWidth = 0.35; g.strokeRect(PX, y, wSit, tBawah); g.strokeRect(xIn, y, wIn, tBawah);
-    if (tBawah > 24) await petaSituasi(g, D, fokusResor, opsi.fokus.semua, batasM, { x: PX, y: y, w: wSit, h: tBawah }, huruf);
+    // 14 peta situasi, 17 tanda tangan para pihak (tepat di bawahnya), 16 instansi + tahun paling bawah
+    // instansi
     huruf(7, true);
     var instBaris = [];
-    (opsi.instansi || []).concat([String(opsi.tahun || '')]).forEach(function (t, n, a) {
-      if (n === a.length - 1) instBaris.push('');
-      bungkus(String(t).toUpperCase(), wIn - 4).forEach(function (l) { instBaris.push(l); });
-    });
-    var jarakIn = 3.1, yIn = y + (tBawah - instBaris.length * jarakIn) / 2;
-    g.fillStyle = '#000';
-    teksBaris(instBaris, xIn + wIn / 2, yIn, jarakIn, 'center');
+    (opsi.instansi || []).forEach(function (t) { bungkus(String(t).toUpperCase(), iw).forEach(function (l) { instBaris.push(l); }); });
+    instBaris.push(String(opsi.tahun || ''));
+    var jarakIn = 3.1, tInst = 2 * pad + instBaris.length * jarakIn - 0.6;
+    // tanda tangan: tiga kolom
+    var ttd = opsi.ttd || [], nK = Math.max(ttd.length, 1), lebarT = PW / nK;
+    huruf(6.5, true);
+    var jabL = ttd.map(function (t) { return bungkus(t.jabatan || '', lebarT - 3); });
+    var nJab = Math.max.apply(null, jabL.map(function (l) { return l.length; }).concat([1]));
+    huruf(6.8, true);
+    var namaL = ttd.map(function (t) { return bungkus(t.nama || '(..............................)', lebarT - 3); });
+    var nNama = Math.max.apply(null, namaL.map(function (l) { return l.length; }).concat([1]));
+    var tTtd = pad + 3.2 + 3 + nJab * 2.8 + 14 + nNama * 2.9 + 3 + pad - 0.6;
 
-    // ---------------------------------------------------------------- 17 tanda tangan para pihak
-    var TY = H - M - TTD_H, TW = W - 2 * M;
-    g.strokeStyle = '#000'; g.lineWidth = 0.35; g.strokeRect(M, TY, TW, TTD_H);
-    var ttd = opsi.ttd || [], lebarT = TW / Math.max(ttd.length, 1);
-    var tinggiIsi = 40, yT = TY + (TTD_H - tinggiIsi) / 2;
-    if (opsi.tempatTanggal) { huruf(8); g.fillStyle = '#000'; g.textAlign = 'center'; g.textBaseline = 'top'; g.fillText(opsi.tempatTanggal, M + lebarT * (ttd.length - 0.5), yT - 1); }
+    var tSit = ATAS - y - tTtd - 1.6 - tInst - 1.6;
+    var ySit = kotak(tSit);
+    if (tSit > 24) await petaSituasi(g, D, fokusResor, opsi.fokus.semua, batasM, { x: PX, y: ySit, w: PW, h: tSit }, huruf);
+
+    var yT = kotak(tTtd);
+    g.fillStyle = '#000'; g.textAlign = 'center'; g.textBaseline = 'top';
+    if (opsi.tempatTanggal) { huruf(6.5); g.fillText(opsi.tempatTanggal, PX + lebarT * (nK - 0.5), yT + pad); }
+    var yNama = yT + pad + 3.2 + 3 + nJab * 2.8 + 14;
     ttd.forEach(function (t, n) {
-      var xc = M + lebarT * (n + 0.5);
-      if (n) { g.strokeStyle = '#999'; g.lineWidth = 0.2; g.beginPath(); g.moveTo(M + lebarT * n, TY + 3); g.lineTo(M + lebarT * n, TY + TTD_H - 3); g.stroke(); }
+      var xc = PX + lebarT * (n + 0.5);
+      if (n) { g.strokeStyle = '#999'; g.lineWidth = 0.15; g.beginPath(); g.moveTo(PX + lebarT * n, yT + 2); g.lineTo(PX + lebarT * n, yT + tTtd - 2); g.stroke(); }
       g.fillStyle = '#000'; g.textAlign = 'center'; g.textBaseline = 'top';
-      huruf(8); g.fillText(t.peran || '', xc, yT + 3.5);
-      huruf(8, true);
-      bungkus(t.jabatan || '', lebarT - 10).forEach(function (l, j) { g.fillText(l, xc, yT + 7.2 + j * 3.4); });
-      huruf(8.5, true);
-      var nama = t.nama || '(..........................................)';
-      g.fillText(nama, xc, yT + 30);
-      var wn = g.measureText(nama).width;
-      if (t.nama) { g.lineWidth = 0.25; g.strokeStyle = '#000'; g.beginPath(); g.moveTo(xc - wn / 2, yT + 33.4); g.lineTo(xc + wn / 2, yT + 33.4); g.stroke(); }
-      huruf(8); g.fillText('NIP. ' + (t.nip || '...............................'), xc, yT + 34.3);
+      huruf(6.5); g.fillText(t.peran || '', xc, yT + pad + 3.2);
+      huruf(6.5, true); jabL[n].forEach(function (l, j) { g.fillText(l, xc, yT + pad + 6.2 + j * 2.8); });
+      huruf(6.8, true);
+      namaL[n].forEach(function (l, j) {
+        var yl = yNama + (nNama - namaL[n].length + j) * 2.9;
+        g.fillText(l, xc, yl);
+        if (t.nama) { var wn = g.measureText(l).width; g.lineWidth = 0.2; g.strokeStyle = '#000'; g.beginPath(); g.moveTo(xc - wn / 2, yl + 2.6); g.lineTo(xc + wn / 2, yl + 2.6); g.stroke(); }
+      });
+      huruf(6.3); g.fillText('NIP. ' + (t.nip || '.......................'), xc, yNama + nNama * 2.9 + 0.4);
     });
 
-    return { kanvas: cv, skala: skala, citraOk: citraOk, lebarMm: W, tinggiMm: H };
+    var yIn = kotak(tInst);
+    huruf(7, true); g.fillStyle = '#000';
+    teksBaris(instBaris, PX + PW / 2, yIn + pad, jarakIn, 'center');
+
+    // bingkai seluruh kertas
+    g.strokeStyle = '#000'; g.lineWidth = 0.7; g.strokeRect(5, 5, W - 10, H - 10);
+    g.lineWidth = 0.2; g.strokeRect(6.2, 6.2, W - 12.4, H - 12.4);
+
+    return { kanvas: cv, skala: skala, latarOk: latarOk, lebarMm: W, tinggiMm: H };
   }
 
-  async function gambarCitra(g, bm, s, F, k) {
+  async function gambarCitra(g, bm, s, F, k, latar) {
     var lebarDunia = 2 * Math.PI * R;
     var pxPerMeter = s * k;                       // piksel kanvas per meter Mercator
-    var z = Math.max(0, Math.min(17, Math.round(Math.log2(lebarDunia * pxPerMeter / 256))));
+    var z = Math.max(0, Math.min(latar.zMaks, Math.round(Math.log2(lebarDunia * pxPerMeter / 256)) + latar.geserZ));
     var n = Math.pow(2, z), ukuran = lebarDunia / n;
     var tx0 = Math.floor((bm.x0 + lebarDunia / 2) / ukuran), tx1 = Math.floor((bm.x1 + lebarDunia / 2) / ukuran);
     var ty0 = Math.floor((lebarDunia / 2 - bm.y1) / ukuran), ty1 = Math.floor((lebarDunia / 2 - bm.y0) / ukuran);
@@ -419,11 +438,12 @@
     async function pekerja() {
       while (idx < tugas.length) {
         var t = tugas[idx++];
-        var img = await muatGambar('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/' + z + '/' + t[1] + '/' + t[0], 10000);
+        var img = await muatGambar(latar.url.replace('{z}', z).replace('{x}', t[0]).replace('{y}', t[1]), 10000);
         hasil.push({ t: t, img: img });
       }
     }
-    await Promise.all([0, 1, 2, 3, 4, 5, 6, 7].map(pekerja));
+    var pk = []; for (var w = 0; w < latar.pekerja; w++) pk.push(pekerja());
+    await Promise.all(pk);
     var cx = (bm.x0 + bm.x1) / 2, cy = (bm.y0 + bm.y1) / 2, fx = F.x + F.w / 2, fy = F.y + F.h / 2;
     hasil.forEach(function (h) {
       if (!h.img) return;

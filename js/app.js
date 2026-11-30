@@ -208,8 +208,7 @@
       'Batas Kawasan TN Tambora, SK.2842/Menhut-VII/KUH/2014, Kementerian Kehutanan, 2014',
       'Zonasi TN Tambora, Balai TN Tambora',
       'Jalan dan Jalur Patroli, Balai TN Tambora, 2026',
-      'Tindakan per sel: analisis skoring grid Olah_Data v4 dari Mesin Data (unduhan 30 November 2026): patroli SMART Mei 2025 sampai 2026, laporan kejadian 2016 sampai 2026, survei kehati 2020 sampai 2026, areal terbakar 2023 sampai 2026, titik panas 2026, Balai TN Tambora',
-      'Citra World Imagery, Esri, ' + new Date().getFullYear()
+      'Tindakan per sel: analisis skoring grid Olah_Data v4 dari Mesin Data (unduhan 30 November 2026): patroli SMART Mei 2025 sampai 2026, laporan kejadian 2016 sampai 2026, survei kehati 2020 sampai 2026, areal terbakar 2023 sampai 2026, titik panas 2026, Balai TN Tambora'
     ].join('\n');
   }
 
@@ -272,8 +271,8 @@
       hasil = await PG.gambar({
         data: D, sel: sel,
         fokus: c.tingkat === 'balai' ? { semua: true } : { resor: c.resor },
-        kertas: $('kertas').value, dpi: +$('dpi').value,
-        citra: $('citra').checked, zonasi: $('zonasi').checked, nomorGrid: $('nomorGrid').checked, jalur: $('jalur').checked,
+        dpi: +$('dpi').value,
+        latar: $('latar').value, zonasi: $('zonasi').checked, nomorGrid: $('nomorGrid').checked, jalur: $('jalur').checked,
         judul: $('judul').value.trim(), luasTeks: luas,
         dasar: baris('dasar'), sumber: baris('sumber'), catatan: $('catatan').value.trim(),
         surat: { lampiran: $('lampiran').value.trim(), nomor: $('nomor').value.trim(), tanggal: $('tglSurat').value.trim() },
@@ -284,8 +283,8 @@
       var bingkai = $('bingkai'); bingkai.innerHTML = ''; bingkai.appendChild(hasil.kanvas);
       namaUnduh = 'Peta_Rencana_Grid_' + tahunRencana(c) + '_' +
         (c.tingkat === 'resor' ? 'Resor_' + c.w : c.tingkat === 'sptn' ? SPTN[c.w] : 'Balai_TN_Tambora').replace(/\s+/g, '_');
-      status('Selesai. Skala 1:' + angka(hasil.skala) + '. ' + (hasil.citraOk ? 'Citra satelit termuat.' :
-        ($('citra').checked ? 'Citra satelit tidak termuat (cek internet), peta memakai latar polos.' : 'Tanpa citra satelit.')));
+      status('Selesai. Skala 1:' + angka(hasil.skala) + '. ' + (hasil.latarOk ? 'Peta dasar termuat.' :
+        ($('latar').value ? 'Peta dasar tidak termuat (cek internet), peta memakai latar polos.' : 'Tanpa peta dasar.')));
       $('unduhPdf').disabled = $('unduhJpg').disabled = false;
     } catch (err) {
       console.error(err); status('Gagal membuat peta: ' + err.message);

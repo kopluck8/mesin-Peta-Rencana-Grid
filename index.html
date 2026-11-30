@@ -93,17 +93,18 @@
     <h2><span class="no">4</span>Isi dan tampilan peta</h2>
     <label for="judul">Judul peta</label>
     <textarea id="judul" style="min-height:52px"></textarea>
+    <p class="kecil">Kertas A3 lanskap (42 × 29,7 cm); tanda tangan di panel kanan di bawah peta situasi.</p>
     <div class="baris">
-      <div><label for="kertas">Kertas</label>
-        <select id="kertas">
-          <option value="a3">A3 lanskap (42 × 29,7 cm), lajur tanda tangan di bawah</option>
-          <option value="a3plus">A3 + 15 cm untuk tanda tangan (42 × 44,7 cm)</option>
+      <div><label for="latar">Peta dasar (perlu internet)</label>
+        <select id="latar">
+          <option value="osm">OpenStreetMap</option>
+          <option value="esri">Citra satelit Esri</option>
+          <option value="">Tanpa peta dasar</option>
         </select></div>
       <div style="max-width:120px"><label for="dpi">Resolusi</label>
         <select id="dpi"><option value="200">200 dpi</option><option value="300">300 dpi</option></select></div>
     </div>
     <div class="cek">
-      <label><input type="checkbox" id="citra" checked> Citra satelit sebagai latar (perlu internet)</label>
       <label><input type="checkbox" id="jalur" checked> Jalan dan jalur</label>
       <label><input type="checkbox" id="nomorGrid" checked> Nomor Grid_ID di tiap sel</label>
       <label><input type="checkbox" id="zonasi"> Zonasi (diarsir di bawah sel)</label>
