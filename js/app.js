@@ -231,7 +231,6 @@
   function dasarBawaan() {
     return [
       'Keputusan Menteri Lingkungan Hidup dan Kehutanan Nomor SK.111/Menlhk-II/2015 tanggal 7 April 2015 tentang perubahan fungsi kawasan Cagar Alam, Suaka Margasatwa, dan Taman Buru di Gunung Tambora menjadi Taman Nasional Tambora seluas 71.645,64 Ha',
-      'Keputusan Menteri Kehutanan Nomor SK.2842/Menhut-VII/KUH/2014 tanggal 16 April 2014 tentang Penetapan Kawasan Hutan Gunung Tambora',
       'Kajian Wilayah Kerja Resor Balai Taman Nasional Tambora, 13 September 2026'
     ].join('\n');
   }
