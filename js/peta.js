@@ -10,6 +10,13 @@
   var FONT = 'Arial, "Liberation Sans", Helvetica, sans-serif';
   var SKALA = [10000, 25000, 50000, 75000, 100000, 125000, 150000, 200000, 250000];
 
+  // Tingkat prioritas kegiatan 2027 dari urutan aturan tindakan (aturan pertama yang cocok dipakai)
+  var PRIORITAS = [
+    { nama: 'Prioritas I: ancaman aktif', kode: [1, 2] },
+    { nama: 'Prioritas II: ancaman perlu ditambah atau dicek', kode: [3, 4] },
+    { nama: 'Prioritas III: isi kekosongan data dan pembinaan', kode: [5, 6, 7] },
+    { nama: 'Prioritas IV: pemantauan ringan', kode: [8] }
+  ];
   var TINDAKAN = [
     { kode: 1, nama: 'Patroli rutin dan penegakan', warna: '#B5432F' },
     { kode: 2, nama: 'Patroli siaga karhut dan pencegahan', warna: '#E8743B' },
@@ -317,8 +324,15 @@
     // 11 keterangan
     var adaKode = {};
     Object.keys(opsi.sel).forEach(function (id) { var c = opsi.sel[id].kode; if (c) adaKode[c] = (adaKode[c] || 0) + 1; });
+    // kolom kiri: tindakan 2027 dikelompokkan menurut tingkat prioritas (urutan aturan di lembar Ambang)
+    var kiri = [];
+    PRIORITAS.forEach(function (p) {
+      var ada = p.kode.filter(function (c) { return adaKode[c]; });
+      if (!ada.length) return;
+      kiri.push({ jenis: 'judul', teks: p.nama });
+      ada.forEach(function (c) { var t = TINDAKAN[c - 1]; kiri.push({ jenis: 'isi', warna: t.warna, teks: t.kode + '. ' + t.nama + ' (' + adaKode[c] + ' sel)' }); });
+    });
     var item = [];
-    TINDAKAN.forEach(function (t) { if (adaKode[t.kode]) item.push({ jenis: 'isi', warna: t.warna, teks: t.kode + '. ' + t.nama + ' (' + adaKode[t.kode] + ' sel)' }); });
     item.push({ jenis: 'garis', warna: WARNA_KAWASAN, lebar: 0.7, teks: 'Batas kawasan TN Tambora' });
     item.push({ jenis: 'garis', warna: WARNA_RESOR, lebar: 0.5, putus: [1.6, 0.9], teks: 'Batas resor 2026' });
     item.push({ jenis: 'kotak', teks: 'Grid 1 km (nomor Grid_ID)' });
@@ -332,17 +346,20 @@
       D.zonasi.forEach(function (z) { adaZona[z.zona] = true; });
       Object.keys(ZONA).forEach(function (z) { if (adaZona[z]) item.push({ jenis: 'isi', warna: ZONA[z], alpha: 0.5, teks: z }); });
     }
-    var tBaris = 3.2, kolom2 = item.length > 12;
-    var nBaris = kolom2 ? Math.ceil(item.length / 2) : item.length;
+    var tBaris = 3.2, kolom2 = true;
+    var nBaris = Math.max(kiri.length, item.length);
+    item = kiri.concat(new Array(nBaris - kiri.length).fill(null)).concat(item);
     var tKet = pad + 4.5 + nBaris * tBaris + pad - 0.6;
     var yK = kotak(tKet);
     huruf(8, true); g.fillStyle = '#000'; g.textAlign = 'center'; g.textBaseline = 'top'; g.fillText('KETERANGAN', PX + PW / 2, yK + pad - 0.4);
     huruf(6.5);
     var lebarKol0 = kolom2 ? iw * 0.6 : iw, lebarKol1 = iw - lebarKol0;
     item.forEach(function (it, n) {
+      if (!it) return;
       var kol = kolom2 && n >= nBaris ? 1 : 0, br = kol ? n - nBaris : n;
       var lebarKol = kol ? lebarKol1 : lebarKol0, x0 = PX + pad + kol * lebarKol0, y0 = yK + pad + 4.5 + br * tBaris;
       if (it.jenis === 'isi') { g.globalAlpha = it.alpha || 0.85; g.fillStyle = it.warna; g.fillRect(x0, y0 + 0.3, 6, 2.6); g.globalAlpha = 1; g.strokeStyle = '#333'; g.lineWidth = 0.15; g.strokeRect(x0, y0 + 0.3, 6, 2.6); }
+      if (it.jenis === 'judul') { huruf(6.5, true); g.fillStyle = '#000'; g.textAlign = 'left'; g.textBaseline = 'top'; g.fillText(it.teks, x0, y0 + 0.2); huruf(6.5); return; }
       if (it.jenis === 'kotak') { g.strokeStyle = '#555'; g.lineWidth = 0.2; g.strokeRect(x0, y0 + 0.3, 6, 2.6); }
       if (it.jenis === 'garis') { g.strokeStyle = it.warna; g.lineWidth = it.lebar; g.setLineDash(it.putus || []); g.beginPath(); g.moveTo(x0, y0 + 1.6); g.lineTo(x0 + 6, y0 + 1.6); g.stroke(); g.setLineDash([]); }
       g.fillStyle = '#000'; g.textAlign = 'left'; g.textBaseline = 'top';
@@ -511,5 +528,5 @@
     g.beginPath(); g.moveTo(ux, uy + 2.6); g.lineTo(ux - 1.3, uy + 7); g.lineTo(ux, uy + 6); g.lineTo(ux + 1.3, uy + 7); g.closePath(); g.fill();
   }
 
-  window.PetaGrid = { gambar: gambar, TINDAKAN: TINDAKAN, SKALA: SKALA };
+  window.PetaGrid = { gambar: gambar, TINDAKAN: TINDAKAN, PRIORITAS: PRIORITAS, SKALA: SKALA };
 })();
