@@ -88,7 +88,10 @@
     var W = 420, H = 297, M = 10;
     var ATAS = H - M;                      // batas bawah bagian peta + informasi tepi
     var PANEL_W = 120, PANEL_X = W - M - PANEL_W;
-    var F = { x: M + 9, y: M + 9, w: PANEL_X - 4 - 9 - (M + 9), h: ATAS - 9 - (M + 9) }; // bingkai muka peta
+    // bingkai luar muka peta sejajar dengan panel kanan (atas judul sampai bawah kotak instansi);
+    // angka koordinat di lajur 5,5 mm di dalam bingkai luar, peta di bingkai dalam F
+    var LJ = 5.5, FO = { x: M, y: M, w: PANEL_X - 4 - M, h: ATAS - M };
+    var F = { x: FO.x + LJ, y: FO.y + LJ, w: FO.w - 2 * LJ, h: FO.h - 2 * LJ };
 
     var cv = document.createElement('canvas');
     cv.width = Math.round(W * k); cv.height = Math.round(H * k);
@@ -220,19 +223,20 @@
     g.restore();
 
     // bingkai dan angka koordinat
-    g.strokeStyle = '#000'; g.lineWidth = 0.5; g.strokeRect(F.x, F.y, F.w, F.h);
-    huruf(7); g.fillStyle = '#000';
+    g.strokeStyle = '#000'; g.lineWidth = 0.35; g.strokeRect(F.x, F.y, F.w, F.h);
+    g.lineWidth = 0.35; g.strokeRect(FO.x, FO.y, FO.w, FO.h);
+    huruf(6.5); g.fillStyle = '#000';
     garisLon.forEach(function (v) {
       var x = px(v, lat0)[0];
-      g.lineWidth = 0.25; g.beginPath(); g.moveTo(x, F.y); g.lineTo(x, F.y - 2); g.moveTo(x, F.y + F.h); g.lineTo(x, F.y + F.h + 2); g.stroke();
-      g.textAlign = 'center'; g.textBaseline = 'bottom'; g.fillText(dms(v, 'x'), x, F.y - 2.6);
-      g.textBaseline = 'top'; g.fillText(dms(v, 'x'), x, F.y + F.h + 2.6);
+      g.lineWidth = 0.25; g.beginPath(); g.moveTo(x, F.y); g.lineTo(x, F.y - 1.2); g.moveTo(x, F.y + F.h); g.lineTo(x, F.y + F.h + 1.2); g.stroke();
+      g.textAlign = 'center'; g.textBaseline = 'bottom'; g.fillText(dms(v, 'x'), x, F.y - 1.5);
+      g.textBaseline = 'top'; g.fillText(dms(v, 'x'), x, F.y + F.h + 1.5);
     });
     garisLat.forEach(function (v) {
       var y = px(lonDari(cx), v)[1];
-      g.lineWidth = 0.25; g.beginPath(); g.moveTo(F.x, y); g.lineTo(F.x - 2, y); g.moveTo(F.x + F.w, y); g.lineTo(F.x + F.w + 2, y); g.stroke();
-      g.save(); g.translate(F.x - 2.6, y); g.rotate(-Math.PI / 2); g.textAlign = 'center'; g.textBaseline = 'bottom'; g.fillText(dms(v, 'y'), 0, 0); g.restore();
-      g.save(); g.translate(F.x + F.w + 2.6, y); g.rotate(Math.PI / 2); g.textAlign = 'center'; g.textBaseline = 'bottom'; g.fillText(dms(v, 'y'), 0, 0); g.restore();
+      g.lineWidth = 0.25; g.beginPath(); g.moveTo(F.x, y); g.lineTo(F.x - 1.2, y); g.moveTo(F.x + F.w, y); g.lineTo(F.x + F.w + 1.2, y); g.stroke();
+      g.save(); g.translate(F.x - 1.5, y); g.rotate(-Math.PI / 2); g.textAlign = 'center'; g.textBaseline = 'bottom'; g.fillText(dms(v, 'y'), 0, 0); g.restore();
+      g.save(); g.translate(F.x + F.w + 1.5, y); g.rotate(Math.PI / 2); g.textAlign = 'center'; g.textBaseline = 'bottom'; g.fillText(dms(v, 'y'), 0, 0); g.restore();
     });
 
     // ---------------------------------------------------------------- informasi tepi
