@@ -68,6 +68,8 @@ def main():
                      'garis': garis(f['geometry'])} for f in baca('jalur.geojson')['features']]
     out['grid'] = {str(f['properties']['Grid_ID']): bulat(f['geometry']['coordinates'][0])
                    for f in baca('grid.geojson')['features']}
+    ntb = baca('provinsi_ntb.geojson')['features'][0]
+    out['ntb'] = [[sederhana(c[:-1], 0.002) + [c[0]] for c in p] for p in poligon(ntb['geometry'])]  # cincin dibuka dulu agar tidak runtuh
     with open(os.path.join(AKAR, 'img', 'logo.png'), 'rb') as f:
         out['logo'] = 'data:image/png;base64,' + base64.b64encode(f.read()).decode()
     teks = 'window.PETA_DATA = ' + json.dumps(out, ensure_ascii=False, separators=(',', ':')) + ';\n'

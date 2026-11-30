@@ -210,6 +210,7 @@
       'Batas Kawasan TN Tambora, SK.2842/Menhut-VII/KUH/2014, Kementerian Kehutanan, 2014',
       'Zonasi TN Tambora, Balai TN Tambora',
       'Jalan dan Jalur Patroli, Balai TN Tambora, 2026',
+      'Batas Provinsi Nusa Tenggara Barat (peta situasi), skala 1:10.000.000, Natural Earth',
       'Tindakan per sel: analisis skoring grid Olah_Data v4 dari Mesin Data (unduhan 30 November 2026): patroli SMART Mei 2025 sampai 2026, laporan kejadian 2016 sampai 2026, survei kehati 2020 sampai 2026, areal terbakar 2023 sampai 2026, titik panas 2026, Balai TN Tambora'
     ].join('\n');
   }
