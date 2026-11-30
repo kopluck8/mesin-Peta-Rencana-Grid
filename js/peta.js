@@ -10,12 +10,12 @@
   var FONT = 'Arial, "Liberation Sans", Helvetica, sans-serif';
   var SKALA = [10000, 25000, 50000, 75000, 100000, 125000, 150000, 200000, 250000];
 
-  // Tingkat prioritas kegiatan 2027 dari urutan aturan tindakan (aturan pertama yang cocok dipakai)
+  // Kelas kegiatan 2027 (ketetapan Balai, 30 Nov 2026); tiap kelas memuat tindakan hasil Olah_Data
   var PRIORITAS = [
-    { nama: 'Prioritas I: ancaman aktif', kode: [1, 2] },
-    { nama: 'Prioritas II: ancaman perlu ditambah atau dicek', kode: [3, 4] },
-    { nama: 'Prioritas III: isi kekosongan data dan pembinaan', kode: [5, 6, 7] },
-    { nama: 'Prioritas IV: pemantauan ringan', kode: [8] }
+    { nama: 'Kelas 1: SMART Patrol Rawan TIPIHUT', kode: [1, 2, 3, 4] },
+    { nama: 'Kelas 2: Patroli RBM', kode: [6, 7] },
+    { nama: 'Kelas 3: Patroli Eksplorasi (SMART/RBM)', kode: [5] },
+    { nama: 'Kelas 4: Pemantauan ketika melewati grid (potensi/ancaman rendah)', kode: [8] }
   ];
   var TINDAKAN = [
     { kode: 1, nama: 'Patroli rutin dan penegakan', warna: '#B5432F' },
