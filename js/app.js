@@ -7,6 +7,7 @@
 
   var SPTN = { I: 'SPTN Wilayah I Kore', II: 'SPTN Wilayah II Pekat' };
   var BALAI = 'Balai Taman Nasional Tambora';
+  var LUAS_TN = '71.645,74';   // SK.111/Menlhk-II/2015, 7 April 2015 (perubahan fungsi menjadi TN Tambora)
   var ALIAS = { doroncaga: 'Doroncanga', oikatupa: 'Oi Katupa', kawindatoi: 'Kawinda Toi', dorotabe: 'Doro Tabe' };
   var INSTANSI = ['Kementerian Kehutanan', 'Direktorat Jenderal Konservasi Sumber Daya Alam dan Ekosistem', BALAI];
 
@@ -197,7 +198,8 @@
 
   function dasarBawaan() {
     return [
-      'Keputusan Menteri Kehutanan Nomor SK.2842/Menhut-VII/KUH/2014 tanggal 16 April 2014 tentang Penetapan Kawasan Hutan Taman Nasional Tambora',
+      'Keputusan Menteri Lingkungan Hidup dan Kehutanan Nomor SK.111/Menlhk-II/2015 tanggal 7 April 2015 tentang perubahan fungsi kawasan Cagar Alam, Suaka Margasatwa, dan Taman Buru di Gunung Tambora menjadi Taman Nasional Tambora seluas 71.645,74 Ha',
+      'Keputusan Menteri Kehutanan Nomor SK.2842/Menhut-VII/KUH/2014 tanggal 16 April 2014 tentang Penetapan Kawasan Hutan Gunung Tambora',
       'Kajian Wilayah Kerja Resor Balai Taman Nasional Tambora, 13 September 2026'
     ].join('\n');
   }
@@ -257,7 +259,7 @@
       var luas;
       if (c.tingkat === 'resor') luas = [['Luas Resor ' + c.w, angka(resorData(c.w).luas_ha, 2) + ' Ha']];
       else if (c.tingkat === 'sptn') luas = [['Luas ' + SPTN[c.w], angka(D.resor.filter(function (r) { return r.sptn === c.w; }).reduce(function (a, r) { return a + r.luas_ha; }, 0), 2) + ' Ha']];
-      else luas = [['Luas Kawasan TN Tambora (SK)', angka(D.kawasan.luas_sk, 2) + ' Ha']];
+      else luas = [['Luas Kawasan TN Tambora', LUAS_TN + ' Ha (SK.111/Menlhk-II/2015)']];
       luas.push(['Sel grid direncanakan', angka(Object.keys(sel).length) + ' sel (1 km × 1 km = 100 Ha)']);
 
       var tgl = $('tanggal').value ? new Date($('tanggal').value + 'T00:00:00') : null;
