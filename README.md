@@ -20,6 +20,17 @@ Tata letak mengacu spesifikasi peta cetak (peta yang ditandatangani para pihak) 
 
 Nama penanda tangan disimpan di peramban (browser) yang dipakai saja, tidak dikirim ke mana pun.
 
+## Mengubah tindakan sel setelah diskusi resor
+
+Tindakan tiap sel diambil dari kolom **M Urut (tim)** lembar `S2_Rencana_2027` (satu baris per sel, Grid_ID di kolom C).
+
+1. Cari baris sel lewat Grid_ID di kolom C (Ctrl+F atau filter).
+2. Ketik nomor tindakan 1 sampai 8 di kolom M baris itu, menimpa rumus yang ada. Kolom O Tindakan, P Waktu, dan Q Kunjungan per tahun ikut berubah.
+3. Kolom N Cek berbunyi `Cek lagi` untuk sel yang berbeda dari hasil analisis. Itu wajar dan menjadi penanda sel yang disesuaikan.
+4. Simpan di Excel, lalu unggah ulang ke generator.
+
+Generator menghitung ulang kebutuhan hari patroli dari urutan tim (kunjungan sel tindakan 1 sampai 4 dibagi `SEL_PER_HARI`, dibulatkan ke atas, ditambah `HARI_EKSPLORASI` per sel tindakan 5). Ringkasan di kolom T sampai X lembar S2 tetap mengikuti hasil analisis, jadi angkanya bisa berbeda dari peta. Daftar berkas di generator menyebut jumlah sel yang berbeda dan kebutuhan hari menurut hasil analisis sebagai pembanding.
+
 ## Isi peta
 
 - Sel grid 1 km diwarnai menurut tindakan utama 2027 (warna sama dengan KML rencana grid): 1 Patroli dan Pengecekan Rutin (Lokasi Kerawanan Tinggi), 2 Patroli dan Pencegahan Karhut, 3 Patroli Fokus Identifikasi Potensi Gangguan, 4 Patroli Rawan TIPIHUT, 5 Patroli Eksplorasi, 6 Kegiatan Terkait Keanekaragaman Hayati, 7 Pre-emtif dan Preventif, 8 Pemantauan Ringan (Saat melewati grid/teridentifikasi potensi). Berkas dengan nama tindakan lama tetap terbaca.
@@ -27,7 +38,7 @@ Nama penanda tangan disimpan di peramban (browser) yang dipakai saja, tidak diki
 - Keterangan memuat tabel tindakan × 12 bulan dan jumlah sel. Pada peta SPTN dan Balai, tindakan yang bulannya berbeda antarresor dirinci per kelompok resor.
 - Batas kawasan, batas resor 2026, jalan dan jalur, zonasi (pilihan).
 - Skala dipilih otomatis (1:10.000 sampai 1:250.000) supaya wilayah muat di muka peta.
-- Catatan bawaan memuat hari patroli tersedia, kebutuhan, dan selisihnya (dijumlah untuk SPTN dan Balai).
+- Catatan bawaan memuat hari patroli tersedia, kebutuhan (dihitung dari urutan tim), dan selisihnya (dijumlah untuk SPTN dan Balai).
 
 ## Kertas dan peta dasar
 

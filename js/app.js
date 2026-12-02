@@ -98,8 +98,8 @@
     var hi = rows.findIndex(function (r) { return r && r.indexOf('Grid_ID') >= 0 && r.indexOf('Tindakan') >= 0; });
     if (hi < 0) throw new Error('kepala tabel Grid_ID/Tindakan tidak ditemukan');
     var h = rows[hi], cG = h.indexOf('Grid_ID'), cT = h.indexOf('Tindakan'), cU = h.indexOf('Urut (tim)'),
-      cW = h.indexOf('Waktu'), cK = h.indexOf('Kunjungan per tahun');
-    var sel = {}, kosong = 0, luar = 0, total = 0;
+      cW = h.indexOf('Waktu'), cK = h.indexOf('Kunjungan per tahun'), cC = h.indexOf('Cek');
+    var sel = {}, kosong = 0, luar = 0, total = 0, beda = 0;
     for (var i = hi + 1; i < rows.length; i++) {
       var r = rows[i]; if (!r) continue;
       var id = r[cG]; if (id === null || id === '' || isNaN(+id)) continue;
@@ -107,6 +107,7 @@
       if (!D.grid[id]) { luar++; continue; }
       var kode = kodeTindakan(r[cT], cU >= 0 ? r[cU] : null);
       if (!kode) { kosong++; continue; }
+      if (cC >= 0 && String(r[cC] || '').trim().toLowerCase() === 'cek lagi') beda++;
       sel[id] = { kode: kode, waktu: cW >= 0 ? r[cW] : null, kunjungan: cK >= 0 ? +r[cK] || 0 : 0, resor: resor, bulan: jadwal[kode] || [] };
     }
     function ringkas(label) {
@@ -121,9 +122,19 @@
       }
       return null;
     }
+    // Kebutuhan hari dihitung ulang dari tindakan yang dibaca (kolom Urut (tim) dan Kunjungan per tahun),
+    // dengan rumus yang sama seperti H4_Resor: kunjungan sel tindakan 1-4 dibagi SEL_PER_HARI (dibulatkan ke atas)
+    // ditambah HARI_EKSPLORASI untuk tiap sel tindakan 5. Ringkasan di S2 mengikuti hasil analisis (kunci),
+    // jadi tidak ikut berubah bila tim mengganti urutan setelah diskusi resor.
+    var sph = +nilaiAmbang('sel dikunjungi per hari patroli') || 5, hEks = +nilaiAmbang('hari per sel eksplorasi') || 2;
+    var kunj = 0, eks = 0;
+    Object.keys(sel).forEach(function (k) { var x = sel[k]; if (x.kode <= 4) kunj += x.kunjungan; else if (x.kode === 5) eks++; });
+    var tersedia = ringkas('hari patroli tersedia'), kebutuhanS2 = ringkas('kebutuhan hari patroli');
+    var kebutuhan = Object.keys(sel).length ? Math.ceil(kunj / sph) + eks * hEks : kebutuhanS2;
     return {
       file: nama, resor: resor, sptn: resorData(resor).sptn, tahun: tahun, sel: sel, total: total, kosong: kosong, luar: luar, jadwal: jadwal,
-      tersedia: ringkas('hari patroli tersedia'), kebutuhan: ringkas('kebutuhan hari patroli'), selisih: ringkas('selisih')
+      beda: beda, tersedia: tersedia, kebutuhan: kebutuhan, kebutuhanS2: kebutuhanS2,
+      selisih: typeof tersedia === 'number' && typeof kebutuhan === 'number' ? tersedia - kebutuhan : ringkas('selisih')
     };
   }
 
@@ -152,6 +163,9 @@
         var t = 'Resor ' + b.resor + ' (' + SPTN[b.sptn] + '): ' + n + ' dari ' + b.total + ' sel bertindakan';
         if (b.kosong) { d.className = 'warn'; t += '. ' + b.kosong + ' sel belum punya Tindakan: isi kolom Urut (tim) di S2, simpan di Excel, lalu unggah ulang.'; }
         if (b.luar) t += '. ' + b.luar + ' Grid_ID di luar grid kawasan dilewati.';
+        if (b.beda) t += '. ' + b.beda + ' sel berbeda dari hasil analisis (kolom Cek di S2 berbunyi Cek lagi)';
+        if (typeof b.kebutuhan === 'number') t += '. Kebutuhan ' + b.kebutuhan + ' hari dari urutan tim' +
+          (typeof b.kebutuhanS2 === 'number' && b.kebutuhanS2 !== b.kebutuhan ? ' (hasil analisis ' + b.kebutuhanS2 + ' hari)' : '');
         d.textContent = t + ' [' + b.file + ']';
       }
       el.appendChild(d);
